@@ -152,6 +152,9 @@ export function starLiteDocs(options: StarLiteDocsOptions = {}): AstroIntegratio
 							// pulls in transitively via noExternal inline evaluation.
 							// expressive-code bundles parse-numeric-range which uses
 							// module.exports — crashes in workerd without pre-bundling.
+							// emdash is left out: emdash excludes itself from SSR
+							// pre-bundling, and an entry that is both included and
+							// excluded fails with "cannot be marked as external".
 							...(cloudflare ? [{
 								name: "star-lite-docs-cf-deps",
 								configEnvironment(envName: string) {
@@ -163,10 +166,6 @@ export function starLiteDocs(options: StarLiteDocsOptions = {}): AstroIntegratio
 												"astro-expressive-code/components",
 												"rehype-expressive-code",
 												"rehype-expressive-code/hast",
-												"emdash/runtime",
-												"emdash",
-												"emdash/ui",
-												"emdash/client",
 											],
 											exclude: [
 												"virtual:emdash",
