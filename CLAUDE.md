@@ -55,7 +55,6 @@ star-lite-docs/
     ├── routes/
     │   ├── page.astro       # catch-all /[...slug] — empty-state splash, markdown editor mode, /pages/X redirects
     │   ├── search.ts        # public search API
-    │   ├── drop-fts.ts      # drops FTS indexes before save (prevents corruption)
     │   └── get-markdown.ts  # public PT→MD endpoint (powers Copy-MD, published pages only)
     ├── blocks/
     │   ├── index.ts         # blockComponents map (emdash registers these)

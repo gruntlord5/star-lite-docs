@@ -120,13 +120,6 @@ export function starLiteDocs(options: StarLiteDocsOptions = {}): AstroIntegratio
 					prerender: false,
 				});
 
-				// Inject FTS disable route (called before save to prevent corruption)
-				injectRoute({
-					pattern: "/api/drop-fts",
-					entrypoint: fileURLToPath(new URL("./routes/drop-fts.ts", import.meta.url)),
-					prerender: false,
-				});
-
 				// Inject markdown-export API route (powers Copy-MD button)
 				injectRoute({
 					pattern: "/api/get-markdown",

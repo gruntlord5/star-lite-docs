@@ -631,13 +631,11 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 						} catch(e) {}
 					});
 
-					fetch('/api/drop-fts', { method: 'POST', credentials: 'same-origin' }).then(function() {
-						return fetch('/_emdash/api/content/pages/' + encodeURIComponent(blockEditPageId), {
-							method: 'PUT',
-							credentials: 'same-origin',
-							headers: { 'Content-Type': 'application/json', 'X-EmDash-Request': '1' },
-							body: JSON.stringify({ data: { content: allBlocks } }),
-						});
+					fetch('/_emdash/api/content/pages/' + encodeURIComponent(blockEditPageId), {
+						method: 'PUT',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/json', 'X-EmDash-Request': '1' },
+						body: JSON.stringify({ data: { content: allBlocks } }),
 					}).then(function(r) {
 						if (!r.ok) throw new Error('PUT failed: ' + r.status);
 						return fetch('/_emdash/api/content/pages/' + encodeURIComponent(blockEditPageId) + '/publish', {
@@ -858,7 +856,6 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 				setStatus("Saving…", "saving");
 				try {
 					const blocks = postProcessBlocks(markdownToPortableText(textarea.value));
-					await fetch("/api/drop-fts", { method: "POST", credentials: "same-origin" });
 					const res = await fetch(`/_emdash/api/content/pages/${encodeURIComponent(pageId)}`, {
 						method: "PUT",
 						credentials: "same-origin",

@@ -7,7 +7,7 @@
  * of the dynamic path entirely.
  */
 import { getMenu } from "emdash";
-import type { SidebarConfig, SidebarEntry } from "./types";
+import type { SidebarConfig } from "./types";
 
 const DEFAULT_MENU_NAME = "docs-sidebar";
 
@@ -17,7 +17,7 @@ interface EmdashMenuItem {
 	children: EmdashMenuItem[];
 }
 
-function toSidebarEntry(item: EmdashMenuItem): SidebarEntry {
+function toSidebarEntry(item: EmdashMenuItem): SidebarConfig {
 	if (item.children && item.children.length > 0) {
 		return {
 			label: item.label,
@@ -34,7 +34,7 @@ export async function loadSidebarFromMenu(name = DEFAULT_MENU_NAME): Promise<Sid
 		// Top-level items with children become sidebar *groups*; top-level items
 		// without children become lone links inside an implicit root group.
 		const groups: SidebarConfig[] = [];
-		const loose: SidebarEntry[] = [];
+		const loose: SidebarConfig[] = [];
 		for (const item of menu.items as EmdashMenuItem[]) {
 			if (item.children && item.children.length > 0) {
 				groups.push({
