@@ -4,7 +4,7 @@ export function createPlugin() {
 	return definePlugin({
 		id: "star-lite-blocks",
 		version: "1.0.0",
-		capabilities: ["read:content"],
+		capabilities: ["content:read"],
 
 		admin: {
 			portableTextBlocks: [

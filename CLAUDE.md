@@ -2,9 +2,16 @@
 
 `star-lite-docs` — a drop-in Starlight-style documentation theme for [EmDash CMS](https://github.com/emdash-cms/emdash). One Astro integration + one emdash plugin descriptor in a single npm package. Extracted and evolved from the in-tree `src/plugins/docs-theme/` of the [`buylist-docs-node`](../buylist-docs-node) project; **the two have diverged** and this repo is now the canonical version going forward.
 
+## Commits
+
+- **Never use git branches.** Commit straight to `main`; never create, switch to or push a branch.
+- **Commit messages are `<Type>: short title`, a blank line, then a body with the details.** `<Type>` is the kind of change (`Feat`, `Fix`, `Test`, `Refactor`, `Docs`, `Chore`); the title says in a few words what changed; the body says why and what, in plain sentences. Nothing after the body: no `Claude-Session:`, `Co-Authored-By:` or any other session or attribution line. Never point at another repository's commits or at a commit hash; the message has to stand on its own.
+- **Version bumps and `npm publish` are the maintainer's.** Commit the change; leave `version` in `package.json` alone.
+
 ## Status
 
-- **Published** on [npm](https://www.npmjs.com/package/star-lite-docs) (`star-lite-docs@0.1.2`) and [GitHub](https://github.com/gruntlord5/star-lite-docs).
+- **Published** on [npm](https://www.npmjs.com/package/star-lite-docs) and [GitHub](https://github.com/gruntlord5/star-lite-docs).
+- **emdash support:** peer range `>=0.13.0 <2.0.0`, checked against emdash 1.7.1. Its consumer `buylist-docs-node` runs it on emdash 1.x.
 - **`create-star-lite-docs`** CLI is published on npm (`0.2.0`). It clones the starter from GitHub at runtime (`git clone --depth 1`), so pushing to `main` is enough to update what users get — no npm republish needed for starter changes.
 - **Test bed** at `/tmp/my-docs/` (when present) — scaffolded via `bun create star-lite-docs`.
 
@@ -100,7 +107,7 @@ import type { StarLiteDocsOptions, SidebarConfig, SidebarEntry, SidebarLink, Sid
 
 `docs.hero`, `docs.image`, `docs.html`, `code` (Expressive Code), `star-lite.tabs`, `star-lite.card`, `star-lite.cardGrid`, `star-lite.linkCard`, `star-lite.aside`, `star-lite.badge`, `star-lite.fileTree`, `star-lite.icon`, `star-lite.linkButton`, `star-lite.steps`.
 
-Buylist-docs-node still uses `buylist.*` in its in-tree fork — content from there won't render here without a `_type` rename.
+The blocks plugin (`blocks/entry.ts`) declares the `content:read` capability. emdash 1.x still accepts the old `read:content` but warns on every boot, so new capabilities use the current `noun:verb` names.
 
 ## Critical invariants
 
@@ -151,7 +158,8 @@ bun run dev
 ## Known gotchas
 
 - **`emdash@0.3.0` removed the `./migrations` subpath export** that buylist-docs-node's patched fork added back. Star-lite doesn't import `emdash/migrations`, so it works against unpatched 0.3.0 — but its first request on a cold DB throws "no such table" because emdash hasn't migrated yet (then succeeds on the retry). See "Middleware ordering" above.
-- **`better-sqlite3` doesn't work under Bun runtime** — emdash's built-in `sqlite()` adapter uses better-sqlite3 internally. For Bun, consumers need to use libsql (`emdash/db/libsql`) or ship a `bun:sqlite` dialect. Buylist-docs-node ships its own; star-lite is db-adapter agnostic.
+- **emdash's built-in `sqlite()` adapter** used better-sqlite3 before 1.x, which doesn't work under the Bun runtime; in 1.x it uses `node:sqlite` (Node 22.16+). Buylist-docs-node ships its own `node:sqlite` dialect; star-lite is db-adapter agnostic.
+- **emdash 1.x content `PUT` takes an edit lock.** A save refused because someone else holds the entry's lock comes back non-2xx, which both save paths in `routes/page.astro` already treat as a failure.
 - **`bun add` then `bun remove`** in the test dir sometimes wipes `dependencies` in `package.json` to a near-empty state. Just re-scaffold from `starter/` if it happens.
 
 ## Next steps (TODO)
