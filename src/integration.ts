@@ -155,6 +155,8 @@ export function starLiteDocs(options: StarLiteDocsOptions = {}): AstroIntegratio
 							// emdash is left out: emdash excludes itself from SSR
 							// pre-bundling, and an entry that is both included and
 							// excluded fails with "cannot be marked as external".
+							// Entries resolve through star-lite-docs, since an isolated
+							// install (bun's default) hides its deps from the project root.
 							...(cloudflare ? [{
 								name: "star-lite-docs-cf-deps",
 								configEnvironment(envName: string) {
@@ -162,10 +164,10 @@ export function starLiteDocs(options: StarLiteDocsOptions = {}): AstroIntegratio
 									return {
 										optimizeDeps: {
 											include: [
-												"astro-expressive-code",
-												"astro-expressive-code/components",
-												"rehype-expressive-code",
-												"rehype-expressive-code/hast",
+												"star-lite-docs > astro-expressive-code",
+												"star-lite-docs > astro-expressive-code/components",
+												"star-lite-docs > astro-expressive-code > rehype-expressive-code",
+												"star-lite-docs > astro-expressive-code > rehype-expressive-code/hast",
 											],
 											exclude: [
 												"virtual:emdash",
