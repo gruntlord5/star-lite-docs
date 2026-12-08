@@ -102,10 +102,12 @@ if (deploy && mode === "cloudflare") {
 
   // Deploy
   console.log("\n==> Deploying...");
-  execSync("bunx wrangler deploy", { cwd: dest, stdio: "inherit" });
+  const deployOut = execSync("bunx wrangler deploy", { cwd: dest, encoding: "utf-8", stdio: ["inherit", "pipe", "inherit"] });
+  process.stdout.write(deployOut);
+  const workerUrl = deployOut.match(/https:\/\/\S+\.workers\.dev/)?.[0];
+  if (!workerUrl) { console.error("wrangler printed no workers.dev URL"); process.exit(1); }
 
   // Run emdash setup (migrations + seed + admin user) via the setup API
-  const workerUrl = `https://${projectName}.buylisthydrogen.workers.dev`;
   console.log("\n==> Running emdash setup (migrations + admin user)...");
   const setupRes = execSync(`curl -s -w "\\n%{http_code}" -X POST ${workerUrl}/_emdash/api/setup -H "Content-Type: application/json" -H "X-EmDash-Request: 1" -d '{"email":"admin@test.local","password":"admin1234","title":"${title}"}'`, { encoding: "utf-8", timeout: 30000 });
   const setupLines = setupRes.trim().split("\n");

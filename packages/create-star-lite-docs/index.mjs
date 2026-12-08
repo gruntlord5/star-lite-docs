@@ -236,12 +236,17 @@ async function main() {
         // Deploy
         console.log("");
         console.log(`${CYAN}  Deploying...${NC}`);
-        execSync("bun wrangler deploy", { cwd: abs, stdio: "inherit" });
+        const deployOut = execSync("bun wrangler deploy", { cwd: abs, encoding: "utf-8", stdio: ["inherit", "pipe", "inherit"] });
+        process.stdout.write(deployOut);
+        const url = deployOut.match(/https:\/\/\S+\.workers\.dev/)?.[0];
+        if (!url) {
+          console.error(`  Deployed, but wrangler printed no workers.dev URL. Open your Worker's /_emdash/admin/setup to finish.`);
+          process.exit(1);
+        }
 
         // Run setup (migrations + admin user)
         console.log("");
         console.log(`${CYAN}  Running setup (migrations + admin user)...${NC}`);
-        const url = `https://${projectName}.buylisthydrogen.workers.dev`;
         try {
           execSync(`curl -s -X POST ${url}/_emdash/api/setup -H "Content-Type: application/json" -H "X-EmDash-Request: 1" -d '{"email":"admin@local","password":"changeme1234","title":"${title}"}'`, { stdio: "pipe", timeout: 30000 });
           console.log(`${GREEN}  ✓ Admin user created (admin@local / changeme1234)${NC}`);
