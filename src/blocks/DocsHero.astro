@@ -27,7 +27,7 @@ const displayTitle = title && title.trim() ? title : pageTitle;
 
 <div class="emdash-block-wrap hero" data-block-type="docs.hero" data-block-props={JSON.stringify(node)}>
 	{imageSrc && (
-		<img src={imageSrc} alt={imageAlt ?? ""} />
+		<img src={imageSrc} alt={imageAlt ?? ""} fetchpriority="high" />
 	)}
 	<div class="sl-flex stack">
 		<div class="sl-flex copy">

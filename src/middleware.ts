@@ -1,8 +1,8 @@
 /**
  * Runs once per process (the bootstrap is idempotent and flag-gated) to
  * make sure the `pages` collection + `docs-sidebar` menu exist before
- * any route handler needs them — including when the user is redirected
- * to emdash's setup wizard and never hits the star-lite catch-all route.
+ * any route handler needs them. Registered after emdash's middleware, so
+ * getDb() returns the request's own database.
  */
 import { defineMiddleware } from "astro:middleware";
 import { getDb, ensurePagesCollection } from "virtual:star-lite-docs/data";

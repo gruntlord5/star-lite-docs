@@ -27,6 +27,22 @@
 		background-color: var(--sl-color-bg);
 	}
 
+	/* Only Firefox supports a list in :lang(), so each language gets its own. */
+	[lang]:where(:lang(zh), :lang(ja)) {
+		text-autospace: normal;
+	}
+
+	[lang]:where(:not(:lang(zh), :lang(ja))) {
+		text-autospace: initial;
+	}
+
+	pre,
+	code,
+	samp,
+	kbd {
+		text-autospace: no-autospace;
+	}
+
 	input,
 	button,
 	textarea,

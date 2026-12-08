@@ -128,13 +128,14 @@ export function starLiteDocs(options: StarLiteDocsOptions = {}): AstroIntegratio
 				});
 
 				// Fire the seed-bootstrap on every request (short-circuits after
-				// first call). Routed through middleware so the seed applies
-				// even when the user is stuck at emdash's setup wizard.
-				// `order: "pre"` so it runs BEFORE emdash's auth middleware,
-				// which short-circuits pre-setup requests with a redirect.
+				// first call). `order: "post"` so it runs inside emdash's request
+				// context: before it, emdash's getDb() falls back to one shared
+				// database instance, and on Cloudflare a D1 connection reused
+				// across requests fails with "promise was created by a request
+				// that has since ended".
 				addMiddleware({
 					entrypoint: fileURLToPath(new URL("./middleware.ts", import.meta.url)),
-					order: "pre",
+					order: "post",
 				});
 
 				// Provide config via virtual module + make sure Astro's `.astro`
@@ -198,45 +199,46 @@ import { defaultSeed } from "${seedPath}";
 export const getDb = _getDb;
 export const getSiteSettings = _getSiteSettings;
 
+// Not shared as an in-flight promise: on Cloudflare a promise created by one
+// request can never settle in another, so a cancelled first request would
+// leave every later request waiting on it. Seeding is idempotent, so
+// overlapping requests each run it until one succeeds.
 let _ensured = false;
-let _ensuring = null;
 export async function ensurePagesCollection(db) {
   if (_ensured) return;
-  if (_ensuring) return _ensuring;
-  _ensuring = (async () => {
+  try {
+    let seed = { ...defaultSeed };
     try {
-      let seed = { ...defaultSeed };
-      try {
-        const { userSeed } = await import("virtual:emdash/seed");
-        if (userSeed) {
-          if (userSeed.content) seed.content = userSeed.content;
-          if (userSeed.menus) seed.menus = userSeed.menus;
-        }
-      } catch {}
-      const collectionSeed = { ...seed, menus: undefined };
-      const r = await _applySeed(db, collectionSeed, { includeContent: true });
-      let menusCreated = 0;
-      if (defaultSeed.menus) {
-        for (const menu of defaultSeed.menus) {
-          const existing = await db
-            .selectFrom("_emdash_menus").select("id")
-            .where("name", "=", menu.name).executeTakeFirst();
-          if (!existing) {
-            await _applySeed(db, { ...defaultSeed, collections: undefined, menus: [menu] });
-            menusCreated++;
-          }
-        }
+      const { userSeed } = await import("virtual:emdash/seed");
+      if (userSeed) {
+        if (userSeed.content) seed.content = userSeed.content;
+        if (userSeed.menus) seed.menus = userSeed.menus;
       }
-      const created = (r.collections?.created ?? 0) + (r.fields?.created ?? 0) + menusCreated;
-      if (created > 0) console.log("[star-lite-docs] applied default seed:", {
-        collections: r.collections?.created ?? 0, fields: r.fields?.created ?? 0, menus: menusCreated,
-      });
-      _ensured = true;
-    } catch (err) {
-      console.error("[star-lite-docs] bootstrap seed failed:", err);
-    } finally { _ensuring = null; }
-  })();
-  return _ensuring;
+    } catch {}
+    const collectionSeed = { ...seed, menus: undefined };
+    const r = await _applySeed(db, collectionSeed, { includeContent: true });
+    let menusCreated = 0;
+    const menus = [...(seed.menus ?? [])];
+    for (const m of defaultSeed.menus ?? []) {
+      if (!menus.some((u) => u.name === m.name)) menus.push(m);
+    }
+    for (const menu of menus) {
+      const existing = await db
+        .selectFrom("_emdash_menus").select("id")
+        .where("name", "=", menu.name).executeTakeFirst();
+      if (!existing) {
+        await _applySeed(db, { ...defaultSeed, collections: undefined, menus: [menu] });
+        menusCreated++;
+      }
+    }
+    const created = (r.collections?.created ?? 0) + (r.fields?.created ?? 0) + menusCreated;
+    if (created > 0) console.log("[star-lite-docs] applied default seed:", {
+      collections: r.collections?.created ?? 0, fields: r.fields?.created ?? 0, menus: menusCreated,
+    });
+    _ensured = true;
+  } catch (err) {
+    console.error("[star-lite-docs] bootstrap seed failed:", err);
+  }
 }
 
 export async function loadSidebarFromMenu(name = "docs-sidebar") {

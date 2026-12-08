@@ -1,6 +1,6 @@
 {
 	"name": "star-lite-docs",
-	"version": "0.3.3",
+	"version": "0.3.4",
 	"description": "Starlight-style documentation theme for EmDash CMS — Astro integration + emdash plugin in one package.",
 	"license": "MIT",
 	"author": "gruntlord5",
@@ -38,11 +38,11 @@
 		"./package.json": "./package.json"
 	},
 	"peerDependencies": {
-		"astro": "^6.0.0",
+		"astro": "^6.0.0 || ^7.0.0",
 		"emdash": ">=0.13.0 <2.0.0"
 	},
 	"dependencies": {
-		"astro-expressive-code": "^0.41.0"
+		"astro-expressive-code": "^0.44.4"
 	},
 	"devDependencies": {
 		"@types/node": "^20",

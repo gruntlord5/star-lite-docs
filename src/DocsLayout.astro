@@ -91,17 +91,15 @@ const showToc = !isSplash && toc.length > 0;
 
 			<!-- Sidebar -->
 			<nav class="sidebar print:hidden" aria-label="Main navigation">
-				<starlight-menu-button class="print:hidden">
-					<button aria-expanded="false" aria-label="Menu" aria-controls="docs-sidebar" class="sl-flex md:sl-hidden menu-toggle">
-						<Icon name="bars" class="open-menu" />
-						<Icon name="close" class="close-menu" />
-					</button>
-				</starlight-menu-button>
-				<div id="docs-sidebar" class="sidebar-pane">
+				<button popovertarget="docs-sidebar" aria-label="Menu" class="sl-flex md:sl-hidden print:hidden menu-toggle">
+					<Icon name="bars" class="open-menu" />
+					<Icon name="close" class="close-menu" />
+				</button>
+				<sl-sidebar-pane popover="" id="docs-sidebar" class="sidebar-pane">
 					<div class="sidebar-content sl-flex">
 						<DocsSidebar sublist={activeSidebar} />
 					</div>
-				</div>
+				</sl-sidebar-pane>
 			</nav>
 
 			<!-- Main content -->
@@ -187,27 +185,25 @@ const showToc = !isSplash && toc.length > 0;
 		</div>
 
 		<script>
-			class StarlightMenuButton extends HTMLElement {
-				btn = this.querySelector('button')!;
+			// The mobile menu opens and closes through the popover API without JavaScript; this adds
+			// focus trapping while it is open.
+			class SidebarPane extends HTMLElement {
 				constructor() {
 					super();
-					this.btn.addEventListener('click', () => this.toggleExpanded());
-					this.closest('nav')?.addEventListener('keyup', (e) => {
-						if ((e as KeyboardEvent).code === 'Escape') {
-							this.setExpanded(false);
-							this.btn.focus();
-						}
+					const desktop = matchMedia('(min-width: 50rem)');
+					// The popover is only for the mobile menu; on desktop the sidebar is always shown.
+					const resetPopover = () => {
+						this.popover = desktop.matches ? null : 'auto';
+					};
+					resetPopover();
+					desktop.addEventListener('change', resetPopover);
+					this.addEventListener('toggle', (e) => {
+						// Trap keyboard focus inside the header and menu while the menu is open.
+						document.querySelector('.main-frame')?.toggleAttribute('inert', (e as ToggleEvent).newState === 'open');
 					});
 				}
-				setExpanded(expanded: boolean) {
-					this.setAttribute('aria-expanded', String(expanded));
-					document.body.toggleAttribute('data-mobile-menu-expanded', expanded);
-				}
-				toggleExpanded() {
-					this.setExpanded(this.getAttribute('aria-expanded') !== 'true');
-				}
 			}
-			customElements.define('starlight-menu-button', StarlightMenuButton);
+			customElements.define('sl-sidebar-pane', SidebarPane);
 
 			// TOC highlight current heading
 			class StarlightTOC extends HTMLElement {
@@ -233,20 +229,18 @@ const showToc = !isSplash && toc.length > 0;
 					const selector = `h1#_top,:where(${Array.from({ length: 1 + this.maxH - this.minH }, (_, i) => `h${this.minH + i}`).join()})[id]`;
 					const isHeading = (el: Element): el is HTMLHeadingElement => el.matches(selector);
 
-					const getElementHeading = (el: Element | null): HTMLHeadingElement | null => {
-						if (!el) return null;
-						const origin = el;
+					const getElementHeading = (el: Element | null): HTMLElement | null => {
 						while (el) {
-							if (el.matches('.sl-markdown-content, main > *')) return document.getElementById('_top') as HTMLHeadingElement;
+							if (el.matches('.sl-markdown-content, main > *')) return document.getElementById('_top');
 							if (isHeading(el)) return el;
-							const child = el.querySelector<HTMLHeadingElement>(selector);
+							const child = el.querySelector<HTMLElement>(selector);
 							if (child) return child;
-							el = el.previousElementSibling;
-							while (el?.lastElementChild) el = el.lastElementChild;
-							const h = getElementHeading(el);
-							if (h) return h;
+							// Look for the previous sibling's last and most deeply nested child.
+							let prev = el.previousElementSibling;
+							while (prev?.lastElementChild) prev = prev.lastElementChild;
+							el = prev ?? el.parentElement;
 						}
-						return getElementHeading(origin.parentElement);
+						return null;
 					};
 
 					const setCurrent: IntersectionObserverCallback = (entries) => {
@@ -460,7 +454,12 @@ const showToc = !isSplash && toc.length > 0;
 
 			/* Sidebar */
 			.sidebar-pane {
-				visibility: var(--sl-sidebar-visibility, hidden);
+				/* Undo the browser's default popover styles. */
+				border: unset;
+				padding: unset;
+				height: unset;
+				color: unset;
+
 				position: fixed;
 				z-index: var(--sl-z-index-menu);
 				inset-block: var(--sl-nav-height) 0;
@@ -468,8 +467,8 @@ const showToc = !isSplash && toc.length > 0;
 				width: 100%;
 				background-color: var(--sl-color-black);
 				overflow-y: auto;
+				scrollbar-gutter: stable;
 			}
-			:global([aria-expanded='true']) ~ .sidebar-pane { --sl-sidebar-visibility: visible; }
 			.sidebar-content {
 				height: 100%;
 				min-height: max-content;
@@ -479,7 +478,8 @@ const showToc = !isSplash && toc.length > 0;
 			}
 			@media (min-width: 50rem) {
 				.sidebar-pane {
-					--sl-sidebar-visibility: visible;
+					/* Always shown on desktop, whatever the popover state. */
+					display: block;
 					width: var(--sl-sidebar-width);
 					background-color: var(--sl-color-bg-sidebar);
 					border-inline-end: 1px solid var(--sl-color-hairline-shade);
@@ -502,9 +502,9 @@ const showToc = !isSplash && toc.length > 0;
 				box-shadow: var(--sl-shadow-md);
 				cursor: pointer;
 			}
-			[aria-expanded='true'] .menu-toggle { background-color: var(--sl-color-gray-2); box-shadow: none; }
-			[aria-expanded='true'] .menu-toggle .open-menu { display: none; }
-			:not([aria-expanded='true']) .menu-toggle .close-menu { display: none; }
+			.menu-toggle:has(~ :popover-open) { background-color: var(--sl-color-gray-2); box-shadow: none; }
+			.menu-toggle:has(~ :popover-open) :global(.open-menu) { display: none; }
+			.menu-toggle:not(:has(~ :popover-open)) :global(.close-menu) { display: none; }
 
 			/* Main frame */
 			.main-frame {
@@ -577,9 +577,9 @@ const showToc = !isSplash && toc.length > 0;
 			.right-sidebar-panel li { padding-inline-start: calc(var(--depth, 0) * 1rem); }
 
 			/* Mobile overrides */
-			:global([data-mobile-menu-expanded]) { overflow: hidden; }
+			:global(body:has(#docs-sidebar:popover-open)) { overflow: hidden; }
 			@media (min-width: 50rem) {
-				:global([data-mobile-menu-expanded]) { overflow: auto; }
+				:global(body:has(#docs-sidebar:popover-open)) { overflow: auto; }
 			}
 
 			h1 {
