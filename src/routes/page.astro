@@ -425,57 +425,9 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 				openBlockEditForm(btn);
 			}, true);
 
-			function decodeSvgExport(data) {
-				if (data && data.startsWith('data:image/svg+xml;base64,')) {
-					try { return atob(data.slice('data:image/svg+xml;base64,'.length)); } catch(e) {}
-				}
-				return data || '';
-			}
-
-			// draw.io embed editor
+			// The draw.io editor is diagram/drawio-editor.ts, published by the module script below.
 			function openDrawio(existingXml, onSave) {
-				var overlay = document.createElement('div');
-				overlay.className = 'sl-drawio-overlay';
-				var iframe = document.createElement('iframe');
-				iframe.src = 'https://embed.diagrams.net/?embed=1&spin=1&proto=json&configure=1';
-				overlay.appendChild(iframe);
-				document.body.appendChild(overlay);
-
-				overlay.addEventListener('click', function(e) {
-					if (e.target === overlay) { overlay.remove(); }
-				});
-
-				window.addEventListener('message', function handler(e) {
-					if (e.source !== iframe.contentWindow) return;
-					var msg;
-					try { msg = JSON.parse(e.data); } catch(ex) { return; }
-
-					if (msg.event === 'configure') {
-						iframe.contentWindow.postMessage(JSON.stringify({
-							action: 'configure',
-							config: { css: '', defaultFonts: [] }
-						}), '*');
-					} else if (msg.event === 'init') {
-						iframe.contentWindow.postMessage(JSON.stringify({
-							action: 'load',
-							xml: existingXml || '',
-							autosave: 0
-						}), '*');
-					} else if (msg.event === 'save') {
-						iframe.contentWindow.postMessage(JSON.stringify({
-							action: 'export',
-							format: 'svg',
-							spinKey: 'export'
-						}), '*');
-					} else if (msg.event === 'export') {
-						window.removeEventListener('message', handler);
-						overlay.remove();
-						onSave(decodeSvgExport(msg.data), msg.xml || existingXml);
-					} else if (msg.event === 'exit') {
-						window.removeEventListener('message', handler);
-						overlay.remove();
-					}
-				});
+				window.__starLiteOpenDrawio(existingXml, onSave);
 			}
 
 			// "Insert Diagram" button
@@ -658,6 +610,10 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 				if (content) content.addEventListener('input', ensureSaveButton);
 			});
 		</script>
+		<script>
+			import { openDrawio } from "../diagram/drawio-editor";
+			(window as any).__starLiteOpenDrawio = openDrawio;
+		</script>
 	</>
 )}
 
@@ -744,6 +700,7 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 		</style>
 		<script>
 			import { markdownToPortableText } from "emdash/client";
+			import { openDrawio } from "../diagram/drawio-editor";
 
 			const editor = document.querySelector(".sl-md-editor") as HTMLElement | null;
 			const textarea = document.getElementById("sl-md-textarea") as HTMLTextAreaElement | null;
@@ -760,52 +717,13 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 			const diagramBtn = document.getElementById("sl-md-insert-diagram") as HTMLButtonElement | null;
 			diagramBtn?.addEventListener("click", () => {
 				if (!textarea) return;
-				const overlay = document.createElement("div");
-				overlay.className = "sl-drawio-overlay";
-				const iframe = document.createElement("iframe");
-				iframe.src = "https://embed.diagrams.net/?embed=1&spin=1&proto=json&configure=1";
-				overlay.appendChild(iframe);
-				document.body.appendChild(overlay);
-
-				overlay.addEventListener("click", (e) => {
-					if (e.target === overlay) overlay.remove();
+				openDrawio("", (svg, xml) => {
+					const xmlAttr = xml ? ` xml="${btoa(xml)}"` : "";
+					const tag = `\n<!--drawio${xmlAttr}-->\n${svg}\n<!--/drawio-->\n`;
+					const pos = textarea.selectionStart;
+					textarea.value = textarea.value.slice(0, pos) + tag + textarea.value.slice(pos);
+					textarea.focus();
 				});
-
-				function handler(e: MessageEvent) {
-					if (e.source !== iframe.contentWindow) return;
-					let msg: any;
-					try { msg = JSON.parse(e.data); } catch { return; }
-
-					if (msg.event === "configure") {
-						iframe.contentWindow!.postMessage(JSON.stringify({
-							action: "configure", config: { css: "", defaultFonts: [] }
-						}), "*");
-					} else if (msg.event === "init") {
-						iframe.contentWindow!.postMessage(JSON.stringify({
-							action: "load", xml: "", autosave: 0
-						}), "*");
-					} else if (msg.event === "save") {
-						iframe.contentWindow!.postMessage(JSON.stringify({
-							action: "export", format: "svg", spinKey: "export"
-						}), "*");
-					} else if (msg.event === "export") {
-						window.removeEventListener("message", handler);
-						overlay.remove();
-						const xmlAttr = msg.xml ? ` xml="${btoa(msg.xml)}"` : "";
-						let svgData = msg.data || "";
-						if (svgData.startsWith("data:image/svg+xml;base64,")) {
-							try { svgData = atob(svgData.slice("data:image/svg+xml;base64,".length)); } catch {}
-						}
-						const tag = `\n<!--drawio${xmlAttr}-->\n${svgData}\n<!--/drawio-->\n`;
-						const pos = textarea.selectionStart;
-						textarea.value = textarea.value.slice(0, pos) + tag + textarea.value.slice(pos);
-						textarea.focus();
-					} else if (msg.event === "exit") {
-						window.removeEventListener("message", handler);
-						overlay.remove();
-					}
-				}
-				window.addEventListener("message", handler);
 			});
 
 			function postProcessBlocks(blocks: any[]): any[] {

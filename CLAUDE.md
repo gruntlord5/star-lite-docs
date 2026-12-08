@@ -63,6 +63,9 @@ star-lite-docs/
     │   ├── page.astro       # catch-all /[...slug] — empty-state splash, markdown editor mode, /pages/X redirects
     │   ├── search.ts        # public search API
     │   └── get-markdown.ts  # public PT→MD endpoint (powers Copy-MD, published pages only)
+    ├── diagram/
+    │   ├── palette.ts       # diagram palette (exported as star-lite-docs/diagram): draw.io config, themeSvg
+    │   └── drawio-editor.ts # openDrawio(): the diagrams.net embed, used by both editors in page.astro
     ├── blocks/
     │   ├── index.ts         # blockComponents map (emdash registers these)
     │   ├── entry.ts         # admin field schemas (emdash plugin entry)
@@ -96,6 +99,8 @@ import {
 import type { StarLiteDocsOptions, SidebarConfig, SidebarEntry, SidebarLink, SidebarGroup, StarLiteDocsConfig } from "star-lite-docs";
 
 // `default starLiteDocs` so `astro add star-lite-docs` can locate the integration.
+
+import { DIAGRAM_KINDS, kindStyle, lineStyle, diagramColor, lightDark, drawioConfig, themeSvg } from "star-lite-docs/diagram";
 ```
 
 `starLiteDocs(options)`:
@@ -105,7 +110,7 @@ import type { StarLiteDocsOptions, SidebarConfig, SidebarEntry, SidebarLink, Sid
 
 ## Block types (all `star-lite.*` namespace)
 
-`docs.hero`, `docs.image`, `docs.html`, `code` (Expressive Code), `star-lite.tabs`, `star-lite.card`, `star-lite.cardGrid`, `star-lite.linkCard`, `star-lite.aside`, `star-lite.badge`, `star-lite.fileTree`, `star-lite.icon`, `star-lite.linkButton`, `star-lite.steps`.
+`docs.hero`, `docs.image`, `docs.html`, `docs.diagram`, `code` (Expressive Code), `star-lite.tabs`, `star-lite.card`, `star-lite.cardGrid`, `star-lite.linkCard`, `star-lite.aside`, `star-lite.badge`, `star-lite.fileTree`, `star-lite.icon`, `star-lite.linkButton`, `star-lite.steps`.
 
 The blocks plugin (`blocks/entry.ts`) declares the `content:read` capability. emdash 1.x still accepts the old `read:content` but warns on every boot, so new capabilities use the current `noun:verb` names.
 
@@ -134,6 +139,9 @@ Catch-all returns 404 + a themed `DocsLayout` even when `ec_pages` is empty. For
 
 ### Friendly slug redirects
 In the catch-all's not-found path, we strip `pages/`, `page/`, `posts/`, `post/` prefixes and 301-redirect if the bare slug exists. Saves users from typing the admin path as a public URL.
+
+### Diagrams follow the theme through one palette
+`docs.diagram` stores draw.io's SVG export and its XML. `diagram/palette.ts` is the one definition of the diagram colours: each token's light and dark value from `props.css` (keep them in step when a token changes) and the five box kinds. The editor (`diagram/drawio-editor.ts`) sends draw.io that palette in its `configure` message, so its colours are `light-dark()` pairs; on save, `themeSvg` turns each palette pair into its `var(--sl-color-*)` and removes the SVG root's `color-scheme`, which would otherwise make `light-dark()` follow the operating system instead of the theme toggle (`reset.css` sets `color-scheme` per theme). `DocsDiagram.astro` runs `themeSvg` at render too, for diagrams saved before. Both ways into the editor go through `openDrawio`: the Markdown editor's module script imports it, and the block-edit script, which is `define:vars` and so cannot import, calls the `window.__starLiteOpenDrawio` that a module script beside it publishes.
 
 ### Markdown editor save quirk
 The Edit-as-MD save POSTs to `/_emdash/api/content/pages/:id`. **emdash returns HTTP 200 with `{ success: false, error: {...} }` on failed writes**, not a 4xx/5xx. The save handler must check `body.success === false` AND `res.ok`, otherwise the UI silently shows "Saved" and reloads to unchanged content. Already fixed; don't regress.

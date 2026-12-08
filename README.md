@@ -56,7 +56,8 @@ Click "Edit as MD" to switch to a full-page markdown textarea. All blocks round-
 ## Features
 
 - **Starlight layout** - collapsible sidebar, table of contents, Ctrl+K search, dark/light/auto theme
-- **14 block types** - hero, tabs, cards, asides, steps, badges, file trees, icons, link buttons, code, images, and raw HTML
+- **15 block types** - hero, tabs, cards, asides, steps, badges, file trees, icons, link buttons, code, images, diagrams, and raw HTML
+- **Theme-aware diagrams** - draw.io editing with the theme's palette; diagrams follow the light/dark toggle
 - **Zero config** - one integration, no schema setup. First request seeds the `pages` collection, sidebar menu, and welcome page
 - **Menu-driven sidebar** - edit navigation from the admin UI, no rebuild needed
 - **Expressive Code** - syntax highlighting with bundled Night Owl themes
@@ -136,6 +137,13 @@ starLiteDocs({
 | `star-lite.icon` | Inline icon from the Starlight icon set |
 | `star-lite.linkButton` | Styled link rendered as a pill button |
 | `star-lite.steps` | Numbered step-by-step instructions |
+| `docs.diagram` | draw.io diagram, edited in place and stored as SVG with its draw.io source |
+
+### Diagrams
+
+A diagram's Edit button (or "+ Diagram" in Markdown mode) opens draw.io over the page. The editor is set up with the theme's palette: its style panel offers five box styles (start, step, decision, end, stop) in the theme's colours, new shapes and connectors take the theme's colours and font, and every colour is a light/dark pair. On save, each palette colour becomes its `--sl-color-*` variable, so the diagram follows the light/dark toggle and any colour you override in your theme. Colours picked outside the palette keep draw.io's own light/dark pair.
+
+To build diagrams in code, `star-lite-docs/diagram` exports the same palette: `kindStyle(kind)` and `lineStyle()` give draw.io styles, `diagramColor(token)` a token's two colours and CSS variable, and `themeSvg(svg)` restyles an SVG the way a save does.
 
 ## Add to an Existing EmDash Site
 
@@ -190,6 +198,8 @@ Astro components are available at subpath imports:
 ```ts
 import DocsLayout from "star-lite-docs/layout";
 ```
+
+The diagram palette (pure TS) is at `star-lite-docs/diagram`; see [Diagrams](#diagrams).
 
 ## License
 

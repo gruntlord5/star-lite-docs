@@ -1,4 +1,6 @@
 ---
+import { themeSvg } from "../diagram/palette";
+
 export interface Props {
 	node: {
 		svg?: string;
@@ -11,6 +13,9 @@ let svg = node.svg || "";
 if (svg.startsWith("data:image/svg+xml;base64,")) {
 	svg = Buffer.from(svg.slice("data:image/svg+xml;base64,".length), "base64").toString("utf-8");
 }
+// Diagrams saved before the palette, or with colours from draw.io's own
+// pickers, still follow the theme toggle rather than the operating system.
+svg = themeSvg(svg);
 const hasContent = svg.includes("<svg");
 ---
 
