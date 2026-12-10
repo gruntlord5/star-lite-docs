@@ -156,7 +156,7 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 			<PortableText value={ptBlocks} />
 		)}
 	</div>
-</DocsLayout>
+{/* The editing styles and scripts render inside the layout, before the document's closing body tag: emdash inserts its toolbar before the last one in the response, so nothing may follow it. */}
 
 {isEditing && !isMarkdownEditor && !notFound && (
 	<>
@@ -452,8 +452,8 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 				content.parentNode.insertBefore(insertBtn, content.nextSibling);
 			}
 
-			// Toolbar is injected before </body> by emdash middleware, so it
-			// doesn't exist yet when this script runs. Defer until DOMContentLoaded.
+			// emdash's middleware adds its toolbar at the end of the body, after
+			// this script, so it doesn't exist yet when this runs. Defer until DOMContentLoaded.
 			window.addEventListener('DOMContentLoaded', function() {
 				var statusEl = document.getElementById('emdash-tb-save-status');
 				if (!statusEl) return;
@@ -812,3 +812,4 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 		</script>
 	</>
 )}
+</DocsLayout>
