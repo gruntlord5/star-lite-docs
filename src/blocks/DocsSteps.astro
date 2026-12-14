@@ -1,5 +1,5 @@
 ---
-import { inlineMarkdownToHtml } from './inline-markdown';
+import BlockContent from './BlockContent.astro';
 
 export interface Props {
   node: {
@@ -7,9 +7,11 @@ export interface Props {
     start?: number;
     stepsJson?: string;
   };
+  /** Rendered inside another block's content: no block-editing wrapper. */
+  nested?: boolean;
 }
 
-const { node } = Astro.props;
+const { node, nested = false } = Astro.props;
 const { stepsJson } = node;
 const start = node.start || 1;
 
@@ -18,15 +20,21 @@ interface StepItem {
 }
 
 const steps: StepItem[] = stepsJson ? JSON.parse(stepsJson) : [];
-const renderedSteps = steps.map(s => ({ content: inlineMarkdownToHtml(s.content) }));
 const stepsStyle = start > 1 ? `--sl-steps-start: ${start - 1}` : undefined;
 ---
 
 {steps.length > 0 && (
-  <ol role="list" class="emdash-block-wrap sl-steps" start={start} style={stepsStyle} data-block-type="star-lite.steps" data-block-props={JSON.stringify(node)}>
-    {renderedSteps.map((step) => (
+  <ol
+    role="list"
+    class:list={[{ 'emdash-block-wrap': !nested }, 'sl-steps']}
+    start={start}
+    style={stepsStyle}
+    data-block-type={nested ? undefined : 'star-lite.steps'}
+    data-block-props={nested ? undefined : JSON.stringify(node)}
+  >
+    {steps.map((step) => (
       <li>
-        <Fragment set:html={step.content} />
+        <BlockContent content={step.content} />
       </li>
     ))}
   </ol>

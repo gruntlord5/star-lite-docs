@@ -1,29 +1,40 @@
 ---
 import Icon from '../Icon.astro';
-import { blockMarkdownToHtml } from './inline-markdown';
+import type { Icons } from '../Icons';
+import BlockContent from './BlockContent.astro';
+import { isPlainContent } from './content';
 
 export interface Props {
   node: {
     id?: string;
     type?: 'note' | 'tip' | 'caution' | 'danger';
     title?: string;
+    icon?: string;
     content?: string;
   };
+  /** Rendered inside another block's content: no block-editing wrapper. */
+  nested?: boolean;
 }
 
-const { node } = Astro.props;
-const { type = 'note', title, content } = node;
+const { node, nested = false } = Astro.props;
+const { type = 'note', title, icon, content } = node;
 
 const icons = { note: 'information', tip: 'rocket', caution: 'warning', danger: 'error' } as const;
+const iconName = (icon || icons[type]) as keyof typeof Icons;
 const displayTitle = title || type.charAt(0).toUpperCase() + type.slice(1);
-const renderedContent = content ? blockMarkdownToHtml(content) : '';
+const editable = !nested && !!content && isPlainContent(content);
 ---
 
-<aside aria-label={displayTitle} class={`emdash-block-wrap starlight-aside starlight-aside--${type}`} data-block-type="star-lite.aside" data-block-props={JSON.stringify(node)}>
+<aside
+  aria-label={displayTitle}
+  class:list={[{ 'emdash-block-wrap': !nested }, 'starlight-aside', `starlight-aside--${type}`]}
+  data-block-type={nested ? undefined : 'star-lite.aside'}
+  data-block-props={nested ? undefined : JSON.stringify(node)}
+>
   <p class="starlight-aside__title" aria-hidden="true">
-    <Icon name={icons[type]} class="starlight-aside__icon" /><span data-sl-edit="title">{displayTitle}</span>
+    <Icon name={iconName} class="starlight-aside__icon" /><span data-sl-edit={nested ? undefined : 'title'}>{displayTitle}</span>
   </p>
-  {renderedContent && (
-    <div class="starlight-aside__content" data-sl-edit="content" set:html={renderedContent} />
+  {content && (
+    <div class="starlight-aside__content" data-sl-edit={editable ? 'content' : undefined}><BlockContent content={content} /></div>
   )}
 </aside>

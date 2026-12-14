@@ -70,7 +70,10 @@ star-lite-docs/
     │   ├── index.ts         # blockComponents map (emdash registers these)
     │   ├── entry.ts         # admin field schemas (emdash plugin entry)
     │   ├── inline-markdown.ts
-    │   └── Docs*.astro      # all 14 block components
+    │   ├── content.ts       # parses block content: markdown, fenced code, component tags
+    │   ├── BlockContent.astro  # renders parsed content; component tags render as nested blocks
+    │   ├── file-tree.ts     # markdown list → Starlight file-tree markup
+    │   └── Docs*.astro      # all 15 block components
     ├── style/
     │   ├── props.css        # CSS custom props (sl-* tokens)
     │   ├── reset.css
@@ -110,7 +113,10 @@ import { DIAGRAM_KINDS, kindStyle, lineStyle, diagramColor, lightDark, drawioCon
 
 ## Block types (all `star-lite.*` namespace)
 
-`docs.hero`, `docs.image`, `docs.html`, `docs.diagram`, `code` (Expressive Code), `star-lite.tabs`, `star-lite.card`, `star-lite.cardGrid`, `star-lite.linkCard`, `star-lite.aside`, `star-lite.badge`, `star-lite.fileTree`, `star-lite.icon`, `star-lite.linkButton`, `star-lite.steps`.
+`docs.hero`, `docs.image`, `docs.html`, `docs.diagram`, `code` (Expressive Code), `star-lite.tabs`, `star-lite.card`, `star-lite.cardGrid`, `star-lite.linkCard`, `star-lite.aside`, `star-lite.badge`, `star-lite.fileTree`, `star-lite.icon`, `star-lite.linkButton`, `star-lite.steps`, `star-lite.example`.
+
+### Nested blocks carry no editing wrapper
+Block content (asides, cards, card grids, steps, tabs, examples) renders component tags with the same `Docs*.astro` components, passed `nested`. A nested component renders without `emdash-block-wrap`, `data-block-props` and `data-sl-edit`: the edit-mode save in `routes/page.astro` collects every `.emdash-block-wrap[data-block-props]` on the page as the page's block list, so a nested wrapper would be saved as an extra top-level block, and a nested `data-sl-edit` would write its field into the enclosing block.
 
 The blocks plugin (`blocks/entry.ts`) declares the `content:read` capability. emdash 1.x still accepts the old `read:content` but warns on every boot, so new capabilities use the current `noun:verb` names.
 

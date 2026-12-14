@@ -1,0 +1,49 @@
+---
+/**
+ * Renders a block's content: markdown as HTML, fenced code through Expressive
+ * Code, and component tags (content.ts) through their blocks' components,
+ * marked nested so the page's block editor does not treat them as page blocks.
+ */
+import { Code } from 'astro-expressive-code/components';
+import '../style/badges.css';
+import DocsAside from './DocsAside.astro';
+import DocsBadge from './DocsBadge.astro';
+import DocsCard from './DocsCard.astro';
+import DocsCardGrid from './DocsCardGrid.astro';
+import DocsExample from './DocsExample.astro';
+import DocsFileTree from './DocsFileTree.astro';
+import DocsIcon from './DocsIcon.astro';
+import DocsLinkButton from './DocsLinkButton.astro';
+import DocsLinkCard from './DocsLinkCard.astro';
+import DocsSteps from './DocsSteps.astro';
+import DocsTabs from './DocsTabs.astro';
+import { splitContent } from './content';
+import { blockMarkdownToHtml } from './inline-markdown';
+
+interface Props {
+  content: string;
+}
+
+const components: Record<string, any> = {
+  'star-lite.aside': DocsAside,
+  'star-lite.badge': DocsBadge,
+  'star-lite.card': DocsCard,
+  'star-lite.cardGrid': DocsCardGrid,
+  'star-lite.example': DocsExample,
+  'star-lite.fileTree': DocsFileTree,
+  'star-lite.icon': DocsIcon,
+  'star-lite.linkButton': DocsLinkButton,
+  'star-lite.linkCard': DocsLinkCard,
+  'star-lite.steps': DocsSteps,
+  'star-lite.tabs': DocsTabs,
+};
+
+const segments = splitContent(Astro.props.content);
+---
+
+{segments.map((s) => {
+  if (s.type === 'code') return s.code.trim() ? <Code code={s.code} lang={s.lang} meta={s.meta} /> : null;
+  if (s.type === 'markdown') return <Fragment set:html={blockMarkdownToHtml(s.text)} />;
+  const Component = components[s.node._type];
+  return Component ? <Component node={s.node} nested /> : null;
+})}

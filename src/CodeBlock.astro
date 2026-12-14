@@ -5,4 +5,4 @@ const { node } = Astro.props;
 if (!node?.code) return null;
 ---
 
-<Code code={node.code} lang={node.language || 'sql'} />
+<Code code={node.code} lang={node.language || 'sql'} title={node.title} meta={node.meta} />

@@ -8,6 +8,7 @@ import DocsFileTree from "./DocsFileTree.astro";
 import DocsIcon from "./DocsIcon.astro";
 import DocsLinkButton from "./DocsLinkButton.astro";
 import DocsSteps from "./DocsSteps.astro";
+import DocsExample from "./DocsExample.astro";
 import DocsHtml from "./DocsHtml.astro";
 import DocsHero from "./DocsHero.astro";
 import DocsImage from "./DocsImage.astro";
@@ -31,4 +32,5 @@ export const blockComponents = {
 	"star-lite.icon": DocsIcon,
 	"star-lite.linkButton": DocsLinkButton,
 	"star-lite.steps": DocsSteps,
+	"star-lite.example": DocsExample,
 };

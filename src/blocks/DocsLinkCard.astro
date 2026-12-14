@@ -9,19 +9,25 @@ export interface Props {
     description?: string;
     target?: string;
   };
+  /** Rendered inside another block's content: no block-editing wrapper. */
+  nested?: boolean;
 }
 
-const { node } = Astro.props;
+const { node, nested = false } = Astro.props;
 const { title, href, description, target } = node;
 ---
 
 {title && href && (
-  <div class="emdash-block-wrap sl-link-card" data-block-type="star-lite.linkCard" data-block-props={JSON.stringify(node)}>
+  <div
+    class:list={[{ 'emdash-block-wrap': !nested }, 'sl-link-card']}
+    data-block-type={nested ? undefined : 'star-lite.linkCard'}
+    data-block-props={nested ? undefined : JSON.stringify(node)}
+  >
     <span class="sl-flex stack">
       <a href={href} target={target}>
-        <span class="title" data-sl-edit="title" set:html={title} />
+        <span class="title" data-sl-edit={nested ? undefined : 'title'} set:html={title} />
       </a>
-      {description && <span class="description" data-sl-edit="description" set:html={description} />}
+      {description && <span class="description" data-sl-edit={nested ? undefined : 'description'} set:html={description} />}
     </span>
     <Icon name="right-arrow" size="1.333em" class="icon" />
   </div>
@@ -60,14 +66,14 @@ const { title, href, description, target } = node;
     color: var(--sl-color-gray-3);
     line-height: 1.5;
   }
-  .icon {
+  .sl-link-card :global(.icon) {
     color: var(--sl-color-gray-3);
   }
   .sl-link-card:hover {
     background: var(--sl-color-gray-7, var(--sl-color-gray-6));
     border-color: var(--sl-color-gray-2);
   }
-  .sl-link-card:hover .icon {
+  .sl-link-card:hover :global(.icon) {
     color: var(--sl-color-white);
   }
 </style>

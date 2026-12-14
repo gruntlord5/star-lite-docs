@@ -100,7 +100,7 @@ export function preprocessImages(ptBlocks: any[]): void {
 }
 
 function renderSpan(child: any, markDefs: any[] = []): string {
-	let text = (child.text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+	let text = (child.text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
 	if (!text) return "";
 	const marks: string[] = child.marks || [];
 	for (const mark of marks) {

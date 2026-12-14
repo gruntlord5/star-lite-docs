@@ -56,7 +56,7 @@ Click "Edit as MD" to switch to a full-page markdown textarea. All blocks round-
 ## Features
 
 - **Starlight layout** - collapsible sidebar, table of contents, Ctrl+K search, dark/light/auto theme
-- **15 block types** - hero, tabs, cards, asides, steps, badges, file trees, icons, link buttons, code, images, diagrams, and raw HTML
+- **16 block types** - hero, tabs, cards, asides, steps, badges, file trees, icons, link buttons, live examples, code, images, diagrams, and raw HTML
 - **Theme-aware diagrams** - draw.io editing with the theme's palette; diagrams follow the light/dark toggle
 - **Zero config** - one integration, no schema setup. First request seeds the `pages` collection, sidebar menu, and welcome page
 - **Menu-driven sidebar** - edit navigation from the admin UI, no rebuild needed
@@ -127,17 +127,37 @@ starLiteDocs({
 | `docs.image` | Standalone image with editable src and alt |
 | `docs.html` | Raw HTML passthrough (also used for preprocessed text blocks) |
 | `code` | Expressive Code syntax-highlighted block |
-| `star-lite.tabs` | Tabbed content panels |
+| `star-lite.tabs` | Tabbed content panels, with tab icons and a `syncKey` to keep tab groups in step |
 | `star-lite.card` | Content card with optional icon and color |
-| `star-lite.cardGrid` | Grid layout for cards |
+| `star-lite.cardGrid` | Grid layout for cards, optionally staggered |
 | `star-lite.linkCard` | Navigation card with title, description, and link |
-| `star-lite.aside` | Callout box - note, tip, caution, or danger |
+| `star-lite.aside` | Callout box - note, tip, caution, or danger, with an optional custom icon |
 | `star-lite.badge` | Inline status badge |
-| `star-lite.fileTree` | File and directory tree |
+| `star-lite.fileTree` | File and directory tree, written as a markdown list |
 | `star-lite.icon` | Inline icon from the Starlight icon set |
 | `star-lite.linkButton` | Styled link rendered as a pill button |
 | `star-lite.steps` | Numbered step-by-step instructions |
+| `star-lite.example` | Live example: a Preview tab rendering its content and a Code tab showing it |
 | `docs.diagram` | draw.io diagram, edited in place and stored as SVG with its draw.io source |
+
+### Components in block content
+
+The content of asides, cards, card grids, steps, tabs, and examples is markdown that can also hold fenced code (highlighted by Expressive Code) and Starlight-style component tags: `<Aside>`, `<Badge>`, `<Card>`, `<CardGrid>`, `<FileTree>`, `<Icon>`, `<LinkButton>`, `<LinkCard>`, `<Steps>`, `<Tabs>`/`<TabItem>`, and `<Example>`. A step can hold a code block or a set of tabs, and a badge can sit inline in a list item:
+
+```mdx
+<Steps>
+
+1. Install the package:
+
+   <Tabs syncKey="pkg">
+   <TabItem label="bun">bun add star-lite-docs</TabItem>
+   <TabItem label="npm">npm install star-lite-docs</TabItem>
+   </Tabs>
+
+2. Mark it <Badge text="done" variant="success" />
+
+</Steps>
+```
 
 ### Diagrams
 

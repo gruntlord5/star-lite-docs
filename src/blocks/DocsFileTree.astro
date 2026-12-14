@@ -1,13 +1,18 @@
 ---
+import { fileTreeToHtml } from './file-tree';
+
 export interface Props {
   node: {
     id?: string;
+    tree?: string;
     treeHtml?: string;
   };
 }
 
 const { node } = Astro.props;
-const { treeHtml } = node;
+// `tree` is a markdown list; `treeHtml` holds prebuilt markup, or a markdown list as well.
+const source = node.tree || node.treeHtml || '';
+const treeHtml = source.trim().startsWith('<') ? source : source.trim() ? fileTreeToHtml(source) : '';
 ---
 
 {treeHtml && (

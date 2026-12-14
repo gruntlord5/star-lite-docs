@@ -11,16 +11,23 @@ export interface Props {
     iconPlacement?: 'start' | 'end';
     variant?: 'primary' | 'secondary' | 'minimal';
   };
+  /** Rendered inside another block's content: no block-editing wrapper. */
+  nested?: boolean;
 }
 
-const { node } = Astro.props;
+const { node, nested = false } = Astro.props;
 const { text, href, icon, iconPlacement = 'end', variant = 'primary' } = node;
 ---
 
 {text && href && (
-  <a class:list={['emdash-block-wrap', 'sl-link-button not-content', variant]} href={href} data-block-type="star-lite.linkButton" data-block-props={JSON.stringify(node)}>
+  <a
+    class:list={[{ 'emdash-block-wrap': !nested }, 'sl-link-button not-content', variant]}
+    href={href}
+    data-block-type={nested ? undefined : 'star-lite.linkButton'}
+    data-block-props={nested ? undefined : JSON.stringify(node)}
+  >
     {icon && iconPlacement === 'start' && <Icon name={icon as keyof typeof Icons} size="1.5rem" />}
-    <span data-sl-edit="text">{text}</span>
+    <span data-sl-edit={nested ? undefined : 'text'}>{text}</span>
     {icon && iconPlacement === 'end' && <Icon name={icon as keyof typeof Icons} size="1.5rem" />}
   </a>
 )}

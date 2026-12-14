@@ -1,0 +1,60 @@
+/* Badges, shared by the badge block and badges written inline in block content. */
+.sl-badge {
+  display: inline-block;
+  border: 1px solid var(--sl-color-border-badge);
+  border-radius: 0.25rem;
+  font-family: var(--sl-font-system-mono);
+  line-height: normal;
+  color: var(--sl-color-text-badge);
+  background-color: var(--sl-color-bg-badge);
+  overflow-wrap: anywhere;
+}
+.sl-badge.default {
+  --sl-color-bg-badge: var(--sl-color-accent-low);
+  --sl-color-border-badge: var(--sl-color-accent);
+  --sl-color-text-badge: #fff;
+}
+.sl-badge.note {
+  --sl-color-bg-badge: var(--sl-color-blue-low);
+  --sl-color-border-badge: var(--sl-color-blue);
+  --sl-color-text-badge: #fff;
+}
+.sl-badge.danger {
+  --sl-color-bg-badge: var(--sl-color-red-low);
+  --sl-color-border-badge: var(--sl-color-red);
+  --sl-color-text-badge: #fff;
+}
+.sl-badge.success {
+  --sl-color-bg-badge: var(--sl-color-green-low);
+  --sl-color-border-badge: var(--sl-color-green);
+  --sl-color-text-badge: #fff;
+}
+.sl-badge.caution {
+  --sl-color-bg-badge: var(--sl-color-orange-low);
+  --sl-color-border-badge: var(--sl-color-orange);
+  --sl-color-text-badge: #fff;
+}
+.sl-badge.tip {
+  --sl-color-bg-badge: var(--sl-color-purple-low);
+  --sl-color-border-badge: var(--sl-color-purple);
+  --sl-color-text-badge: #fff;
+}
+/* Light theme: the darker "high" shades keep the white text readable, as in Starlight. */
+:root[data-theme='light'] .sl-badge.default { --sl-color-bg-badge: var(--sl-color-accent-high); }
+:root[data-theme='light'] .sl-badge.note { --sl-color-bg-badge: var(--sl-color-blue-high); }
+:root[data-theme='light'] .sl-badge.danger { --sl-color-bg-badge: var(--sl-color-red-high); }
+:root[data-theme='light'] .sl-badge.success { --sl-color-bg-badge: var(--sl-color-green-high); }
+:root[data-theme='light'] .sl-badge.caution { --sl-color-bg-badge: var(--sl-color-orange-high); }
+:root[data-theme='light'] .sl-badge.tip { --sl-color-bg-badge: var(--sl-color-purple-high); }
+.sl-badge.small {
+  font-size: var(--sl-text-xs);
+  padding: 0.125rem 0.25rem;
+}
+.sl-badge.medium {
+  font-size: var(--sl-text-sm);
+  padding: 0.175rem 0.35rem;
+}
+.sl-badge.large {
+  font-size: var(--sl-text-base);
+  padding: 0.225rem 0.45rem;
+}

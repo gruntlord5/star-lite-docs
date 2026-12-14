@@ -39,6 +39,7 @@ export function createPlugin() {
 					fields: [
 						{ type: "text_input", action_id: "id", label: "Section ID" },
 						{ type: "text_input", action_id: "tabsJson", label: "Tabs (JSON: [{label, icon, content}])" },
+						{ type: "text_input", action_id: "syncKey", label: "Sync key (tabs with the same key switch together)" },
 					],
 				},
 				{
@@ -62,6 +63,7 @@ export function createPlugin() {
 					fields: [
 						{ type: "text_input", action_id: "id", label: "Section ID" },
 						{ type: "text_input", action_id: "cardsJson", label: "Cards (JSON)" },
+						{ type: "text_input", action_id: "stagger", label: "Stagger (true)" },
 					],
 				},
 				{
@@ -72,6 +74,7 @@ export function createPlugin() {
 					fields: [
 						{ type: "text_input", action_id: "type", label: "Type (note, tip, caution, danger)" },
 						{ type: "text_input", action_id: "title", label: "Title" },
+						{ type: "text_input", action_id: "icon", label: "Icon name (overrides the type's icon)" },
 						{ type: "text_input", action_id: "content", label: "Content" },
 					],
 				},
@@ -98,6 +101,8 @@ export function createPlugin() {
 						{ type: "text_input", action_id: "text", label: "Badge text" },
 						{ type: "text_input", action_id: "variant", label: "Variant" },
 						{ type: "text_input", action_id: "size", label: "Size (small, medium, large)" },
+						{ type: "text_input", action_id: "class", label: "CSS class" },
+						{ type: "text_input", action_id: "style", label: "Inline style" },
 					],
 				},
 				{
@@ -106,7 +111,7 @@ export function createPlugin() {
 					icon: "link",
 					description: "File and directory tree display",
 					fields: [
-						{ type: "text_input", action_id: "treeHtml", label: "Tree HTML" },
+						{ type: "text_input", action_id: "tree", label: "Tree (markdown list)" },
 					],
 				},
 				{
@@ -118,6 +123,8 @@ export function createPlugin() {
 						{ type: "text_input", action_id: "name", label: "Icon name" },
 						{ type: "text_input", action_id: "label", label: "Accessible label" },
 						{ type: "text_input", action_id: "size", label: "Size" },
+						{ type: "text_input", action_id: "color", label: "Color" },
+						{ type: "text_input", action_id: "class", label: "CSS class" },
 					],
 				},
 				{
@@ -129,6 +136,7 @@ export function createPlugin() {
 						{ type: "text_input", action_id: "text", label: "Button text" },
 						{ type: "text_input", action_id: "href", label: "URL" },
 						{ type: "text_input", action_id: "icon", label: "Icon name" },
+						{ type: "text_input", action_id: "iconPlacement", label: "Icon placement (start, end)" },
 						{ type: "text_input", action_id: "variant", label: "Variant (primary, secondary, minimal)" },
 					],
 				},
@@ -139,6 +147,17 @@ export function createPlugin() {
 					description: "Numbered step-by-step instructions",
 					fields: [
 						{ type: "text_input", action_id: "stepsJson", label: "Steps (JSON: [{content}])" },
+						{ type: "text_input", action_id: "start", label: "Start number" },
+					],
+				},
+				{
+					type: "star-lite.example",
+					label: "Example",
+					icon: "link",
+					description: "Live example with Preview and Code tabs",
+					fields: [
+						{ type: "text_input", action_id: "code", label: "Example (markdown and component tags)" },
+						{ type: "text_input", action_id: "lang", label: "Code language (default mdx)" },
 					],
 				},
 				{

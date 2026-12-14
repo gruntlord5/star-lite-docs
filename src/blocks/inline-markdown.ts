@@ -3,6 +3,13 @@
  */
 export function inlineMarkdownToHtml(text: string): string {
   return text
+    // <Badge ... /> → badge span (styled by style/badges.css)
+    .replace(/<Badge\s+([^>]*?)\s*\/>/g, (_match, attrs) => {
+      const props = parseAttrs(attrs);
+      const classes = ['sl-badge', props.variant || 'default', props.size || 'medium', props.class].filter(Boolean).join(' ');
+      const style = props.style ? ` style="${props.style}"` : '';
+      return `<span class="${classes}"${style}>${escapeHtml(props.text || '')}</span>`;
+    })
     // <LinkCard ... /> → rendered link card HTML
     .replace(/<LinkCard\s+(.*?)\s*\/>/g, (_match, attrs) => {
       const props = parseAttrs(attrs);
@@ -36,21 +43,33 @@ function escapeHtml(s: string): string {
 export function blockMarkdownToHtml(text: string): string {
   const lines = text.split('\n');
   const parts: string[] = [];
-  let inList = false;
+  let list: 'ul' | 'ol' | null = null;
+  let para: string[] = [];
   let i = 0;
+
+  const flushPara = () => {
+    if (para.length) parts.push(`<p>${inlineMarkdownToHtml(para.join(' '))}</p>`);
+    para = [];
+  };
+  const closeList = () => {
+    if (list) parts.push(`</${list}>`);
+    list = null;
+  };
 
   while (i < lines.length) {
     const line = lines[i];
     const trimmed = line.trim();
 
     // Code fence
-    const fenceMatch = trimmed.match(/^```(\w*)/);
+    const fenceMatch = trimmed.match(/^(`{3,})(\w*)/);
     if (fenceMatch) {
-      if (inList) { parts.push('</ul>'); inList = false; }
-      const lang = fenceMatch[1] || '';
+      flushPara();
+      closeList();
+      const fence = fenceMatch[1];
+      const lang = fenceMatch[2] || '';
       const codeLines: string[] = [];
       i++;
-      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+      while (i < lines.length && !lines[i].trim().startsWith(fence)) {
         codeLines.push(lines[i]);
         i++;
       }
@@ -61,26 +80,43 @@ export function blockMarkdownToHtml(text: string): string {
     }
 
     if (!trimmed) {
-      if (inList) { parts.push('</ul>'); inList = false; }
+      flushPara();
+      closeList();
       i++;
       continue;
     }
 
     const bulletMatch = trimmed.match(/^[-*]\s+(.*)/);
-    if (bulletMatch) {
-      if (!inList) { parts.push('<ul>'); inList = true; }
-      parts.push(`<li>${inlineMarkdownToHtml(bulletMatch[1])}</li>`);
+    const orderedMatch = trimmed.match(/^\d+\.\s+(.*)/);
+    if (bulletMatch || orderedMatch) {
+      flushPara();
+      const tag = bulletMatch ? 'ul' : 'ol';
+      if (list !== tag) {
+        closeList();
+        parts.push(`<${tag}>`);
+        list = tag;
+      }
+      parts.push(`<li>${inlineMarkdownToHtml((bulletMatch ?? orderedMatch)![1])}</li>`);
       i++;
       continue;
     }
 
-    if (inList) { parts.push('</ul>'); inList = false; }
-    parts.push(`<p>${inlineMarkdownToHtml(trimmed)}</p>`);
+    closeList();
+    para.push(trimmed);
     i++;
   }
 
-  if (inList) parts.push('</ul>');
+  flushPara();
+  closeList();
   return parts.join('\n');
+}
+
+/** Remove the indentation shared by every non-blank line. */
+export function dedent(text: string): string {
+  const lines = text.replace(/\t/g, '  ').split('\n');
+  const indents = lines.filter((l) => l.trim()).map((l) => l.match(/^ */)![0].length);
+  const min = indents.length ? Math.min(...indents) : 0;
+  return lines.map((l) => l.slice(min)).join('\n');
 }
 
 function parseAttrs(str: string): Record<string, string> {

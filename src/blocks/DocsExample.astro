@@ -1,0 +1,37 @@
+---
+/**
+ * A live example: a Preview tab rendering the example's content and a Code tab
+ * showing that same content, syntax highlighted, so the two always match.
+ */
+import DocsTabs from './DocsTabs.astro';
+
+export interface Props {
+  node: {
+    id?: string;
+    code?: string;
+    lang?: string;
+  };
+  nested?: boolean;
+}
+
+const { node, nested = false } = Astro.props;
+const code = (node.code ?? '').trim();
+const lang = node.lang || 'mdx';
+// Fence the code with more backticks than any run inside it, so fences in the example stay in it.
+const longestRun = Math.max(0, ...[...code.matchAll(/`+/g)].map((m) => m[0].length));
+const fence = '`'.repeat(Math.max(3, longestRun + 1));
+const tabs = [
+  { label: 'Preview', content: code },
+  { label: 'Code', content: `${fence}${lang}\n${code}\n${fence}` },
+];
+---
+
+{code && (
+  <div
+    class:list={[{ 'emdash-block-wrap': !nested }, 'sl-example']}
+    data-block-type={nested ? undefined : 'star-lite.example'}
+    data-block-props={nested ? undefined : JSON.stringify(node)}
+  >
+    <DocsTabs node={{ tabsJson: JSON.stringify(tabs) }} nested />
+  </div>
+)}

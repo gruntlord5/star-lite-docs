@@ -1,7 +1,7 @@
 ---
 import Icon from '../Icon.astro';
 import type { Icons } from '../Icons';
-import { blockMarkdownToHtml } from './inline-markdown';
+import BlockContent from './BlockContent.astro';
 
 export interface Props {
   node: {
@@ -9,9 +9,11 @@ export interface Props {
     cardsJson?: string;
     stagger?: string;
   };
+  /** Rendered inside another block's content: no block-editing wrapper. */
+  nested?: boolean;
 }
 
-const { node } = Astro.props;
+const { node, nested = false } = Astro.props;
 const { cardsJson, stagger } = node;
 
 interface CardItem {
@@ -28,7 +30,11 @@ const isStagger = stagger === 'true';
 const hasContentCards = cards.some((c) => c.icon || c.content);
 ---
 
-<div class:list={['emdash-block-wrap', 'card-grid', { stagger: isStagger }]} data-block-type="star-lite.cardGrid" data-block-props={JSON.stringify(node)}>
+<div
+  class:list={[{ 'emdash-block-wrap': !nested }, 'card-grid', { stagger: isStagger }]}
+  data-block-type={nested ? undefined : 'star-lite.cardGrid'}
+  data-block-props={nested ? undefined : JSON.stringify(node)}
+>
   {cards.map((card) =>
     hasContentCards ? (
       <article class="card sl-flex">
@@ -36,7 +42,7 @@ const hasContentCards = cards.some((c) => c.icon || c.content);
           {card.icon && <Icon name={card.icon as keyof typeof Icons} class="icon" size="1.333em" />}
           {card.title && <span set:html={card.title} />}
         </p>
-        {card.content && <div class="body" set:html={blockMarkdownToHtml(card.content)} />}
+        {card.content && <div class="body"><BlockContent content={card.content} /></div>}
       </article>
     ) : (
       <div class="sl-link-card">
@@ -82,10 +88,10 @@ const hasContentCards = cards.some((c) => c.icon || c.content);
     flex-direction: column;
     gap: clamp(0.5rem, calc(0.125rem + 1vw), 1rem);
   }
-  .card:nth-child(4n + 1) { --sl-card-border: var(--sl-color-orange); --sl-card-bg: var(--sl-color-orange-low); }
-  .card:nth-child(4n + 3) { --sl-card-border: var(--sl-color-green); --sl-card-bg: var(--sl-color-green-low); }
-  .card:nth-child(4n + 4) { --sl-card-border: var(--sl-color-red); --sl-card-bg: var(--sl-color-red-low); }
-  .card:nth-child(4n + 5) { --sl-card-border: var(--sl-color-blue); --sl-card-bg: var(--sl-color-blue-low); }
+  .card:nth-of-type(4n + 1) { --sl-card-border: var(--sl-color-orange); --sl-card-bg: var(--sl-color-orange-low); }
+  .card:nth-of-type(4n + 3) { --sl-card-border: var(--sl-color-green); --sl-card-bg: var(--sl-color-green-low); }
+  .card:nth-of-type(4n + 4) { --sl-card-border: var(--sl-color-red); --sl-card-bg: var(--sl-color-red-low); }
+  .card:nth-of-type(4n + 5) { --sl-card-border: var(--sl-color-blue); --sl-card-bg: var(--sl-color-blue-low); }
   .card .title {
     font-weight: 600;
     font-size: var(--sl-text-h4);

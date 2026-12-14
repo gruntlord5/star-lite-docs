@@ -1,7 +1,8 @@
 ---
 import Icon from '../Icon.astro';
 import type { Icons } from '../Icons';
-import { blockMarkdownToHtml } from './inline-markdown';
+import BlockContent from './BlockContent.astro';
+import { isPlainContent } from './content';
 
 export interface Props {
   node: {
@@ -11,9 +12,11 @@ export interface Props {
     color?: string;
     content?: string;
   };
+  /** Rendered inside another block's content: no block-editing wrapper. */
+  nested?: boolean;
 }
 
-const { node } = Astro.props;
+const { node, nested = false } = Astro.props;
 const { title, icon, color, content } = node;
 
 const colorVariables: Record<string, { border: string; bg: string }> = {
@@ -29,12 +32,17 @@ const cardStyle = color && colorVariables[color]
   : '';
 ---
 
-<article class="emdash-block-wrap card sl-flex" style={cardStyle} data-block-type="star-lite.card" data-block-props={JSON.stringify(node)}>
+<article
+  class:list={[{ 'emdash-block-wrap': !nested }, 'card', 'sl-flex']}
+  style={cardStyle}
+  data-block-type={nested ? undefined : 'star-lite.card'}
+  data-block-props={nested ? undefined : JSON.stringify(node)}
+>
   <p class="title sl-flex">
     {icon && <Icon name={icon as keyof typeof Icons} class="icon" size="1.333em" />}
-    {title && <span data-sl-edit="title" set:html={title} />}
+    {title && <span data-sl-edit={nested ? undefined : 'title'} set:html={title} />}
   </p>
-  {content && <div class="body" data-sl-edit="content" set:html={blockMarkdownToHtml(content)} />}
+  {content && <div class="body" data-sl-edit={!nested && isPlainContent(content) ? 'content' : undefined}><BlockContent content={content} /></div>}
   <slot />
 </article>
 
@@ -48,10 +56,11 @@ const cardStyle = color && colorVariables[color]
     flex-direction: column;
     gap: clamp(0.5rem, calc(0.125rem + 1vw), 1rem);
   }
-  .card:nth-child(4n + 1) { --sl-card-border: var(--sl-color-orange); --sl-card-bg: var(--sl-color-orange-low); }
-  .card:nth-child(4n + 3) { --sl-card-border: var(--sl-color-green); --sl-card-bg: var(--sl-color-green-low); }
-  .card:nth-child(4n + 4) { --sl-card-border: var(--sl-color-red); --sl-card-bg: var(--sl-color-red-low); }
-  .card:nth-child(4n + 5) { --sl-card-border: var(--sl-color-blue); --sl-card-bg: var(--sl-color-blue-low); }
+  /* Colors follow the card's position among cards only, not among the other page blocks beside it. */
+  .card:nth-of-type(4n + 1) { --sl-card-border: var(--sl-color-orange); --sl-card-bg: var(--sl-color-orange-low); }
+  .card:nth-of-type(4n + 3) { --sl-card-border: var(--sl-color-green); --sl-card-bg: var(--sl-color-green-low); }
+  .card:nth-of-type(4n + 4) { --sl-card-border: var(--sl-color-red); --sl-card-bg: var(--sl-color-red-low); }
+  .card:nth-of-type(4n + 5) { --sl-card-border: var(--sl-color-blue); --sl-card-bg: var(--sl-color-blue-low); }
   .title {
     font-weight: 600;
     font-size: var(--sl-text-h4);
@@ -60,7 +69,7 @@ const cardStyle = color && colorVariables[color]
     gap: 1rem;
     align-items: center;
   }
-  .card .icon {
+  .card :global(.icon) {
     border: 1px solid var(--sl-card-border);
     background-color: var(--sl-card-bg);
     padding: 0.2em;
