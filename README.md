@@ -221,6 +221,28 @@ import DocsLayout from "star-lite-docs/layout";
 
 The diagram palette (pure TS) is at `star-lite-docs/diagram`; see [Diagrams](#diagrams).
 
+### The on-page editor without the theme
+
+`star-lite-docs/editor` is the visual editor on its own, for an EmDash site with its own design. Leave `starLiteDocs()` and `starLiteBlocks()` out of the config and use it in a page:
+
+```astro
+---
+import { PortableText } from "emdash/ui";
+import { Editor, editableBlocks, editorComponents } from "star-lite-docs/editor";
+// `content` is the entry's stored Portable Text.
+const isEditing = !!Astro.locals.user && Astro.cookies.get("emdash-edit-mode")?.value === "true";
+---
+
+<div class="page-content">
+  {isEditing
+    ? <PortableText value={editableBlocks(content)} components={editorComponents} />
+    : <PortableText value={content} />}
+</div>
+{isEditing && <Editor blocks={content} id={entry.id} collection="pages" content=".page-content" />}
+```
+
+Headings, paragraphs, quotes and lists are editable as they are. To make your own block editable, wrap it in `<div class="emdash-block-wrap" data-block-type="my.block" data-block-props={JSON.stringify(node)}>`, and put `data-sl-edit="title"` on an element whose text is the `title` prop. `Editor` also takes `field` (default `content`), `diagrams` (show "+ Insert Diagram") and `listFields` (edit props named `…Json` as rows).
+
 ## License
 
 MIT License

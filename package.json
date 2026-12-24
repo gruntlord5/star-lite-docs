@@ -1,6 +1,6 @@
 {
 	"name": "star-lite-docs",
-	"version": "0.3.6",
+	"version": "0.3.7",
 	"description": "Starlight-style documentation theme for EmDash CMS — Astro integration + emdash plugin in one package.",
 	"license": "MIT",
 	"author": "gruntlord5",
@@ -33,6 +33,7 @@
 		"./emdash-plugin": "./src/emdash-plugin.ts",
 		"./layout": "./src/DocsLayout.astro",
 		"./blocks": "./src/blocks/index.ts",
+		"./editor": "./src/editor/index.ts",
 		"./seed": "./src/seed.ts",
 		"./diagram": "./src/diagram/palette.ts",
 		"./package.json": "./package.json"

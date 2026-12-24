@@ -1,0 +1,126 @@
+---
+/**
+ * The on-page editor. Render it in edit mode only, inside the document's body,
+ * on a page whose blocks went through `preprocessBlocks` with `editable`.
+ * Save writes to the entry and publishes it.
+ */
+import type { EditorSettings } from './client';
+
+export interface Props {
+  /** The stored content, as it was before `preprocessBlocks`. */
+  blocks: EditorSettings['blocks'];
+  id: string;
+  collection?: string;
+  field?: string;
+  /** Selector of the element the blocks are rendered in. */
+  content?: string;
+  /** Show the "+ Insert Diagram" button. */
+  diagrams?: boolean;
+  /** Edit `*Json` array props as rows instead of raw JSON. */
+  listFields?: boolean;
+}
+
+const {
+  blocks,
+  id,
+  collection = 'pages',
+  field = 'content',
+  content = '.sl-markdown-content',
+  diagrams = false,
+  listFields = false,
+} = Astro.props;
+
+const settings: EditorSettings = { collection, id, field, content, blocks, diagrams, listFields };
+// No `<` may reach the HTML parser from inside the script.
+const json = JSON.stringify(settings).replace(/</g, '\\u003c');
+---
+
+<script is:inline type="application/json" data-sl-editor set:html={json} />
+{/* Inline, so the styles are only in a page being edited. */}
+<style is:inline>
+	.sl-editing .emdash-block-wrap {
+		position: relative;
+	}
+	.sl-editing .emdash-block-wrap:hover {
+		outline: 1px dashed rgba(59, 130, 246, 0.3);
+		border-radius: 4px;
+	}
+	.sl-editing .emdash-block-wrap:hover .emdash-block-edit {
+		display: block !important;
+	}
+	.emdash-block-edit {
+		display: none !important;
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		padding: 3px 12px;
+		font-size: 12px;
+		font-weight: 600;
+		background: var(--sl-color-text-accent, #3b82f6);
+		color: var(--sl-color-black, #fff);
+		border: none;
+		border-radius: 4px;
+		cursor: pointer;
+		z-index: 10;
+	}
+	.emdash-block-edit-form {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 20;
+		background: white;
+		border: 1px solid #e2e8f0;
+		border-radius: 8px;
+		padding: 12px;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+	}
+	[data-sl-edit][contenteditable] {
+		outline: none;
+	}
+	[data-sl-edit][contenteditable]:focus-visible {
+		outline: 2px solid var(--sl-color-text-accent, #3b82f6);
+		outline-offset: 0.25rem;
+		border-radius: 2px;
+	}
+	[data-theme="dark"] .emdash-block-edit-form,
+	.dark .emdash-block-edit-form {
+		background: #1e293b;
+		border-color: #334155;
+	}
+	.sl-drawio-overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 9999;
+		background: rgba(0,0,0,0.5);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.sl-drawio-overlay iframe {
+		width: 90vw;
+		height: 90vh;
+		border: none;
+		border-radius: 8px;
+	}
+	.sl-insert-diagram {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+		margin: 0.5rem 0;
+		padding: 6px 14px;
+		font-size: 13px;
+		font-weight: 600;
+		background: var(--sl-color-text-accent, #3b82f6);
+		color: var(--sl-color-black, #fff);
+		border: none;
+		border-radius: 4px;
+		cursor: pointer;
+	}
+</style>
+<script>
+	import { startEditor } from './client';
+
+	startEditor();
+	document.addEventListener('astro:page-load', startEditor);
+</script>

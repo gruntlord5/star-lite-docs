@@ -63,9 +63,15 @@ star-lite-docs/
     │   ├── page.astro       # catch-all /[...slug] — empty-state splash, markdown editor mode, /pages/X redirects
     │   ├── search.ts        # public search API
     │   └── get-markdown.ts  # public PT→MD endpoint (powers Copy-MD, published pages only)
+    ├── editor/              # on-page block editor (exported as star-lite-docs/editor)
+    │   ├── index.ts         # Editor, editableBlocks(), editorComponents for sites without the docs theme
+    │   ├── Editor.astro     # settings, styles and script; used by page.astro too
+    │   ├── client.ts        # Edit buttons, toolbar Save, saveAndPublish()
+    │   ├── form.ts          # the form behind an Edit button
+    │   └── blocks.ts        # edited HTML → Portable Text, merged into the stored content
     ├── diagram/
     │   ├── palette.ts       # diagram palette (exported as star-lite-docs/diagram): draw.io config, themeSvg
-    │   └── drawio-editor.ts # openDrawio(): the diagrams.net embed, used by both editors in page.astro
+    │   └── drawio-editor.ts # openDrawio(): the diagrams.net embed, used by the block and Markdown editors
     ├── blocks/
     │   ├── index.ts         # blockComponents map (emdash registers these)
     │   ├── entry.ts         # admin field schemas (emdash plugin entry)
@@ -104,6 +110,9 @@ import type { StarLiteDocsOptions, SidebarConfig, SidebarEntry, SidebarLink, Sid
 // `default starLiteDocs` so `astro add star-lite-docs` can locate the integration.
 
 import { DIAGRAM_KINDS, kindStyle, lineStyle, diagramColor, lightDark, drawioConfig, themeSvg } from "star-lite-docs/diagram";
+
+// In .astro pages only, for a site that doesn't use the docs theme (usage in editor/index.ts):
+import { Editor, editableBlocks, editorComponents } from "star-lite-docs/editor";
 ```
 
 `starLiteDocs(options)`:
@@ -116,7 +125,7 @@ import { DIAGRAM_KINDS, kindStyle, lineStyle, diagramColor, lightDark, drawioCon
 `docs.hero`, `docs.image`, `docs.html`, `docs.diagram`, `code` (Expressive Code), `star-lite.tabs`, `star-lite.card`, `star-lite.cardGrid`, `star-lite.linkCard`, `star-lite.aside`, `star-lite.badge`, `star-lite.fileTree`, `star-lite.icon`, `star-lite.linkButton`, `star-lite.steps`, `star-lite.example`.
 
 ### Nested blocks carry no editing wrapper
-Block content (asides, cards, card grids, steps, tabs, examples) renders component tags with the same `Docs*.astro` components, passed `nested`. A nested component renders without `emdash-block-wrap`, `data-block-props` and `data-sl-edit`: the edit-mode save in `routes/page.astro` collects every `.emdash-block-wrap[data-block-props]` on the page as the page's block list, so a nested wrapper would be saved as an extra top-level block, and a nested `data-sl-edit` would write its field into the enclosing block.
+Block content (asides, cards, card grids, steps, tabs, examples) renders component tags with the same `Docs*.astro` components, passed `nested`. A nested component renders without `emdash-block-wrap`, `data-block-props` and `data-sl-edit`: the on-page editor treats every `.emdash-block-wrap[data-block-props]` on the page as one stored block, so a nested wrapper would get an Edit button whose changes can't be saved, and a nested `data-sl-edit` would write its field into the enclosing block.
 
 The blocks plugin (`blocks/entry.ts`) declares the `content:read` capability. emdash 1.x still accepts the old `read:content` but warns on every boot, so new capabilities use the current `noun:verb` names.
 
@@ -147,13 +156,21 @@ Catch-all returns 404 + a themed `DocsLayout` even when `ec_pages` is empty. For
 In the catch-all's not-found path, we strip `pages/`, `page/`, `posts/`, `post/` prefixes and 301-redirect if the bare slug exists. Saves users from typing the admin path as a public URL.
 
 ### Diagrams follow the theme through one palette
-`docs.diagram` stores draw.io's SVG export and its XML. `diagram/palette.ts` is the one definition of the diagram colours: each token's light and dark value from `props.css` (keep them in step when a token changes) and the five box kinds. The editor (`diagram/drawio-editor.ts`) sends draw.io that palette in its `configure` message, so its colours are `light-dark()` pairs; on save, `themeSvg` turns each palette pair into its `var(--sl-color-*)` and removes the SVG root's `color-scheme`, which would otherwise make `light-dark()` follow the operating system instead of the theme toggle (`reset.css` sets `color-scheme` per theme). `DocsDiagram.astro` runs `themeSvg` at render too, for diagrams saved before. Both ways into the editor go through `openDrawio`: the Markdown editor's module script imports it, and the block-edit script, which is `define:vars` and so cannot import, calls the `window.__starLiteOpenDrawio` that a module script beside it publishes.
+`docs.diagram` stores draw.io's SVG export and its XML. `diagram/palette.ts` is the one definition of the diagram colours: each token's light and dark value from `props.css` (keep them in step when a token changes) and the five box kinds. The editor (`diagram/drawio-editor.ts`) sends draw.io that palette in its `configure` message, so its colours are `light-dark()` pairs; on save, `themeSvg` turns each palette pair into its `var(--sl-color-*)` and removes the SVG root's `color-scheme`, which would otherwise make `light-dark()` follow the operating system instead of the theme toggle (`reset.css` sets `color-scheme` per theme). `DocsDiagram.astro` runs `themeSvg` at render too, for diagrams saved before. Both ways into the editor go through `openDrawio`: the Markdown editor's script in `page.astro` and the block editor's `editor/client.ts` both import it.
+
+### The on-page editor changes only what was edited
+In edit mode `preprocessBlocks(blocks, { editable: true })` gives every block a `_range`, the indexes of the stored blocks it stands for, which reaches the browser in `data-block-props`. `Editor.astro` also gets the content as stored, copied before preprocessing. Save (`editor/blocks.ts` `mergeContent`) starts from the stored content and replaces only the edited ranges, so a block without a wrapper (code, file tree, icon) and an unedited one keep every field. Inside an edited group of paragraphs or a list, the lines that didn't change keep their stored blocks too. `editable` also writes marks HTML has no tag for, and full link definitions, into `data-sl-mark` / `data-sl-def`. Without `editable` the output is unchanged: nothing of this reaches a visitor's page.
+
+A custom block's wrapper must carry its whole node in `data-block-props` (`JSON.stringify(node)`). Without `_range` an edit to it is refused with an error instead of being saved in the wrong place.
+
+### `docsFrame` in consumers depends on `page.astro`
+`buylist-docs-node` and sites synced from it replace the layout by intercepting `routes/page.astro`'s import of exactly `../DocsLayout.astro`, and import `src/style/*.css` and `src/Search.astro` by path. Keep those paths and that import.
 
 ### Everything `page.astro` renders goes inside `DocsLayout`
 emdash 1.x inserts its visual-editing toolbar before the **last** `</body>` in an HTML response (`lastIndexOf`; 0.x used the first). So no markup may follow the layout's own closing body tag, and no script or comment may contain the text `</body>`. The edit-mode styles and scripts are therefore children of `<DocsLayout>` (its default slot, inside `<main>`), not siblings after it. When they followed it, they rendered after `</html>`, the block-edit script's comment held the last `</body>`, and the toolbar's HTML landed inside that script: a syntax error, so in edit mode no block got an Edit button and the diagram editor could not open. A consumer that replaces `DocsLayout` (buylist-docs-node's `ContentLayout.astro`) gets the same placement through the slot.
 
-### Markdown editor save quirk
-The Edit-as-MD save POSTs to `/_emdash/api/content/pages/:id`. **emdash returns HTTP 200 with `{ success: false, error: {...} }` on failed writes**, not a 4xx/5xx. The save handler must check `body.success === false` AND `res.ok`, otherwise the UI silently shows "Saved" and reloads to unchanged content. Already fixed; don't regress.
+### Save response quirk
+Both editors save through `saveAndPublish()` in `editor/client.ts`. **emdash returns HTTP 200 with `{ success: false, error: {...} }` on failed writes**, not a 4xx/5xx. It must check `body.success === false` AND `res.ok`, on the save and on the publish, otherwise the UI silently shows "Saved" and reloads to unchanged content.
 
 ## Workflow
 
@@ -176,7 +193,7 @@ bun run dev
 
 - **`emdash@0.3.0` removed the `./migrations` subpath export** that buylist-docs-node's patched fork added back. Star-lite doesn't import `emdash/migrations`, so it works against unpatched 0.3.0 — but its first request on a cold DB throws "no such table" because emdash hasn't migrated yet (then succeeds on the retry). See "Middleware ordering" above.
 - **emdash's built-in `sqlite()` adapter** used better-sqlite3 before 1.x, which doesn't work under the Bun runtime; in 1.x it uses `node:sqlite` (Node 22.16+). Buylist-docs-node ships its own `node:sqlite` dialect; star-lite is db-adapter agnostic.
-- **emdash 1.x content `PUT` takes an edit lock.** A save refused because someone else holds the entry's lock comes back non-2xx, which both save paths in `routes/page.astro` already treat as a failure.
+- **emdash 1.x content `PUT` takes an edit lock.** A save refused because someone else holds the entry's lock comes back non-2xx, which `saveAndPublish()` treats as a failure.
 - **`bun add` then `bun remove`** in the test dir sometimes wipes `dependencies` in `package.json` to a near-empty state. Just re-scaffold from `starter/` if it happens.
 
 ## Next steps (TODO)

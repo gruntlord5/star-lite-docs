@@ -99,7 +99,12 @@ export function preprocessImages(ptBlocks: any[]): void {
 	}
 }
 
-function renderSpan(child: any, markDefs: any[] = []): string {
+function attr(value: string): string {
+	return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+/** With `editable`, marks HTML can't carry are kept in `data-sl-def` / `data-sl-mark`, which editor/blocks.ts reads back. */
+function renderSpan(child: any, markDefs: any[] = [], editable = false): string {
 	let text = (child.text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
 	if (!text) return "";
 	const marks: string[] = child.marks || [];
@@ -110,13 +115,15 @@ function renderSpan(child: any, markDefs: any[] = []): string {
 		if (mark === "underline") { text = `<u>${text}</u>`; continue; }
 		if (mark === "strikethrough") { text = `<s>${text}</s>`; continue; }
 		const def = markDefs.find((d: any) => d._key === mark);
-		if (def?._type === "link") { text = `<a href="${def.href || ""}">${text}</a>`; }
+		const data = !editable ? "" : def ? ` data-sl-def="${attr(JSON.stringify(def))}"` : ` data-sl-mark="${attr(mark)}"`;
+		if (def?._type === "link") { text = `<a href="${def.href || ""}"${data}>${text}</a>`; }
+		else if (editable) { text = `<span${data}>${text}</span>`; }
 	}
 	return text;
 }
 
-function blockToHtml(b: any): string {
-	const children = (b.children || []).map((c: any) => renderSpan(c, b.markDefs)).join("");
+function blockToHtml(b: any, editable = false): string {
+	const children = (b.children || []).map((c: any) => renderSpan(c, b.markDefs, editable)).join("");
 	const style = b.style || "normal";
 	if (style === "normal") return `<p>${children}</p>`;
 	if (style === "blockquote") return `<blockquote><p>${children}</p></blockquote>`;
@@ -124,7 +131,7 @@ function blockToHtml(b: any): string {
 	return `<p>${children}</p>`;
 }
 
-function renderListGroup(blocks: any[]): string {
+function renderListGroup(blocks: any[], editable = false): string {
 	let html = "";
 	let currentLevel = 0;
 	const tagStack: string[] = [];
@@ -132,7 +139,7 @@ function renderListGroup(blocks: any[]): string {
 	for (const b of blocks) {
 		const level = b.level || 1;
 		const tag = b.listItem === "number" ? "ol" : "ul";
-		const content = (b.children || []).map((c: any) => renderSpan(c, b.markDefs)).join("");
+		const content = (b.children || []).map((c: any) => renderSpan(c, b.markDefs, editable)).join("");
 
 		if (level > currentLevel) {
 			for (let l = currentLevel; l < level; l++) {
@@ -179,10 +186,32 @@ function isPlainParagraph(b: any): boolean {
 	return true;
 }
 
-export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: TocHeading[] } {
-	const headings: TocHeading[] = [];
+export interface PreprocessOptions {
+	/**
+	 * Prepare the blocks for the on-page editor (editor/Editor.astro): each one
+	 * gets `_range`, the `[start, end)` indexes of the input blocks it stands for.
+	 */
+	editable?: boolean;
+	/**
+	 * Convert images, callouts, tables, dividers and raw HTML to the docs block
+	 * types (default). `false` converts only text: headings, paragraphs, quotes and lists.
+	 */
+	conversions?: boolean;
+}
 
-	preprocessImages(ptBlocks);
+export function preprocessBlocks(ptBlocks: any[], options: PreprocessOptions = {}): { blocks: any[]; headings: TocHeading[] } {
+	const { editable = false, conversions = true } = options;
+	const headings: TocHeading[] = [];
+	const ranges: [number, number][] = ptBlocks.map((_, n) => [n, n + 1]);
+
+	/** Replace `count` blocks at `at`, keeping `ranges` in step. */
+	const replace = (at: number, count: number, ...blocks: any[]) => {
+		const range: [number, number] = [ranges[at][0], ranges[at + count - 1][1]];
+		ptBlocks.splice(at, count, ...blocks);
+		ranges.splice(at, count, ...blocks.map(() => range));
+	};
+
+	if (conversions) preprocessImages(ptBlocks);
 
 	let i = 0;
 	while (i < ptBlocks.length) {
@@ -195,7 +224,7 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 				end++;
 			}
 			const listBlocks = ptBlocks.slice(i, end);
-			const html = renderListGroup(listBlocks);
+			const html = renderListGroup(listBlocks, editable);
 			const items = listBlocks.map((lb: any) => ({
 				text: (lb.children || []).map((c: any) => c.text || "").join(""),
 				level: lb.level || 1,
@@ -203,7 +232,7 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 				_children: lb.children,
 				_markDefs: lb.markDefs || [],
 			}));
-			ptBlocks.splice(i, end - i, { _type: "docs.html", _key: `list-${i}`, html, _label: "List", items });
+			replace(i, end - i, { _type: "docs.html", _key: `list-${i}`, html, _label: "List", items });
 			i++;
 			continue;
 		}
@@ -212,7 +241,7 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 		const text = b.children.map((c: any) => c.text || "").join("");
 
 		// GFM-style callouts: [!TIP], [!NOTE], etc. in blockquotes or normal blocks
-		{
+		if (conversions) {
 			const calloutMatch = text.match(CALLOUT_RE);
 			if (calloutMatch && (b.style === "blockquote" || b.style === "normal" || !b.style)) {
 				const asideType = calloutMatch[1].toLowerCase() === "warning" || calloutMatch[1].toLowerCase() === "important"
@@ -233,7 +262,7 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 					}
 				}
 				const content = contentParts.join("\n\n");
-				ptBlocks.splice(i, end - i, { _type: "star-lite.aside", _key: `aside-${i}`, type: asideType, content });
+				replace(i, end - i, { _type: "star-lite.aside", _key: `aside-${i}`, type: asideType, content });
 				i++;
 				continue;
 			}
@@ -244,21 +273,21 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 			const level = parseInt(b.style.slice(1), 10);
 			const id = text.toLowerCase().replace(/[^\w]+/g, "-").replace(/(^-|-$)/g, "");
 			headings.push({ depth: level, slug: id, text });
-			const html = `<h${level} id="${id}">${(b.children || []).map((c: any) => renderSpan(c, b.markDefs)).join("")}</h${level}>`;
+			const html = `<h${level} id="${id}">${(b.children || []).map((c: any) => renderSpan(c, b.markDefs, editable)).join("")}</h${level}>`;
 			ptBlocks[i] = { _type: "docs.html", _key: `heading-${i}`, html, _label: "Heading", text, level, _children: b.children, _markDefs: b.markDefs || [] };
 			i++;
 			continue;
 		}
 
 		// Horizontal rules
-		if (text.trim() === "---") {
+		if (conversions && text.trim() === "---") {
 			ptBlocks[i] = { _type: "docs.html", _key: `hr-${i}`, html: "<hr />", _label: "Divider" };
 			i++;
 			continue;
 		}
 
 		// Tables — single block (all rows in one text) or multi-block (each row is a separate block)
-		if (text.includes("|") && /\|\s*-+/.test(text)) {
+		if (conversions && text.includes("|") && /\|\s*-+/.test(text)) {
 			const allLines = text.split("\n");
 			const tableStart = allLines.findIndex((l: string) => l.trim().startsWith("|"));
 			if (tableStart !== -1) {
@@ -278,14 +307,14 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 						newBlocks.push({ _type: "docs.html", _key: `pre-${i}`, html: `<p>${preText}</p>`, _label: "Paragraph", text: preText });
 					}
 					newBlocks.push({ _type: "docs.html", _key: `table-${i}`, html, _label: "Table" });
-					ptBlocks.splice(i, 1, ...newBlocks);
+					replace(i, 1, ...newBlocks);
 					i += newBlocks.length;
 					continue;
 				}
 			}
 		}
 		// Multi-block table: header row in this block, separator in next block
-		if (text.trim().startsWith("|") && text.trim().endsWith("|")) {
+		if (conversions && text.trim().startsWith("|") && text.trim().endsWith("|")) {
 			const nextB = ptBlocks[i + 1];
 			if (nextB?._type === "block" && nextB.children?.length) {
 				const nextText = nextB.children.map((c: any) => c.text || "").join("").trim();
@@ -306,7 +335,7 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 						html += '<tr>' + row.map((c: string) => `<td>${c}</td>`).join("") + '</tr>';
 					}
 					html += '</tbody></table>';
-					ptBlocks.splice(i, end - i, { _type: "docs.html", _key: `table-${i}`, html, _label: "Table" });
+					replace(i, end - i, { _type: "docs.html", _key: `table-${i}`, html, _label: "Table" });
 					i++;
 					continue;
 				}
@@ -314,7 +343,7 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 		}
 
 		// Raw HTML blocks — pass through unescaped
-		if (isRawHtml(text)) {
+		if (conversions && isRawHtml(text)) {
 			let end = i + 1;
 			while (end < ptBlocks.length && ptBlocks[end]._type === "block" && ptBlocks[end].children?.length) {
 				const nextText = ptBlocks[end].children.map((c: any) => c.text || "").join("");
@@ -322,7 +351,7 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 				end++;
 			}
 			const rawHtml = ptBlocks.slice(i, end).map((bl: any) => bl.children.map((c: any) => c.text || "").join("")).join("\n");
-			ptBlocks.splice(i, end - i, { _type: "docs.html", _key: `html-${i}`, html: rawHtml, _label: "HTML" });
+			replace(i, end - i, { _type: "docs.html", _key: `html-${i}`, html: rawHtml, _label: "HTML" });
 			i++;
 			continue;
 		}
@@ -335,10 +364,10 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 			}
 			if (end > i + 1) {
 				const grouped = ptBlocks.slice(i, end);
-				const html = grouped.map((bl: any) => blockToHtml(bl)).join("\n");
+				const html = grouped.map((bl: any) => blockToHtml(bl, editable)).join("\n");
 				const groupedText = grouped.map((bl: any) => (bl.children || []).map((c: any) => c.text || "").join("")).join("\n\n");
 				const _source = grouped.map((bl: any) => ({ children: bl.children, markDefs: bl.markDefs || [], style: bl.style || "normal" }));
-				ptBlocks.splice(i, end - i, { _type: "docs.html", _key: `block-${i}`, html, _label: "Paragraph", text: groupedText, _source });
+				replace(i, end - i, { _type: "docs.html", _key: `block-${i}`, html, _label: "Paragraph", text: groupedText, _source });
 				i++;
 				continue;
 			}
@@ -346,8 +375,12 @@ export function preprocessBlocks(ptBlocks: any[]): { blocks: any[]; headings: To
 
 		// All remaining standard blocks → docs.html so they get the block editing UI
 		const label = b.style === "blockquote" ? "Blockquote" : "Paragraph";
-		ptBlocks[i] = { _type: "docs.html", _key: `block-${i}`, html: blockToHtml(b), _label: label, text, _children: b.children, _markDefs: b.markDefs || [] };
+		ptBlocks[i] = { _type: "docs.html", _key: `block-${i}`, html: blockToHtml(b, editable), _label: label, text, _children: b.children, _markDefs: b.markDefs || [] };
 		i++;
+	}
+
+	if (editable) {
+		for (let n = 0; n < ptBlocks.length; n++) ptBlocks[n] = { ...ptBlocks[n], _range: ranges[n] };
 	}
 
 	return { blocks: ptBlocks, headings };
