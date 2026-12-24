@@ -228,20 +228,36 @@ The diagram palette (pure TS) is at `star-lite-docs/diagram`; see [Diagrams](#di
 ```astro
 ---
 import { PortableText } from "emdash/ui";
-import { Editor, editableBlocks, editorComponents } from "star-lite-docs/editor";
+import { Editor, MarkdownEditor, editableBlocks, editorComponents } from "star-lite-docs/editor";
 // `content` is the entry's stored Portable Text.
 const isEditing = !!Astro.locals.user && Astro.cookies.get("emdash-edit-mode")?.value === "true";
+const asMarkdown = isEditing && Astro.url.searchParams.get("editor") === "markdown";
 ---
 
 <div class="page-content">
-  {isEditing
-    ? <PortableText value={editableBlocks(content)} components={editorComponents} />
-    : <PortableText value={content} />}
+  {asMarkdown
+    ? <MarkdownEditor blocks={content} id={entry.id} />
+    : isEditing
+      ? <PortableText value={editableBlocks(content)} components={editorComponents} />
+      : <PortableText value={content} />}
 </div>
-{isEditing && <Editor blocks={content} id={entry.id} collection="pages" content=".page-content" />}
+{isEditing && !asMarkdown && (
+  <Editor blocks={content} id={entry.id} content=".page-content" listFields markdown />
+)}
 ```
 
-Headings, paragraphs, quotes and lists are editable as they are. To make your own block editable, wrap it in `<div class="emdash-block-wrap" data-block-type="my.block" data-block-props={JSON.stringify(node)}>`, and put `data-sl-edit="title"` on an element whose text is the `title` prop. `Editor` also takes `field` (default `content`), `diagrams` (show "+ Insert Diagram") and `listFields` (edit props named `…Json` as rows).
+Headings, paragraphs, quotes and lists are editable as they are. To give your own block an Edit button and form, wrap it in `<div class="emdash-block-wrap" data-block-type="my.block" data-block-props={JSON.stringify(node)}>`. To edit its props in place, mark the elements that show them:
+
+| Attribute | On | Edits |
+|---|---|---|
+| `data-sl-edit="title"` | any element | the prop as plain text |
+| `data-sl-edit-html="content"` | any element | the prop as HTML |
+| `data-sl-edit-list="featuresJson"` | a `<ul>` or `<ol>` | an array of strings, one per `<li>` |
+| `data-sl-edit-items="sectionsJson"` | an element with one child per object | an array of objects; inside a child, `data-sl-key="heading"` marks that key's text, or on a `<ul>`/`<ol>` its list of strings |
+
+An array prop can be an array or a JSON string of one.
+
+Both components take `collection` (default `pages`) and `field` (default `content`). `Editor` also takes `listFields` (props named `…Json` as rows in the form) and `markdown` (a link to `?editor=markdown`). Saving either one changes only the blocks you edited and publishes the entry. Diagrams need the docs theme: its `docs.diagram` block shows them and its `--sl-color-*` variables colour them.
 
 ## License
 

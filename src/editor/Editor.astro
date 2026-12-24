@@ -14,10 +14,12 @@ export interface Props {
   field?: string;
   /** Selector of the element the blocks are rendered in. */
   content?: string;
-  /** Show the "+ Insert Diagram" button. */
+  /** Show the "+ Insert Diagram" button. Diagrams need the docs theme's block and colours. */
   diagrams?: boolean;
   /** Edit `*Json` array props as rows instead of raw JSON. */
   listFields?: boolean;
+  /** Show a link to the page's `?editor=markdown` (./MarkdownEditor.astro). */
+  markdown?: boolean;
 }
 
 const {
@@ -28,9 +30,19 @@ const {
   content = '.sl-markdown-content',
   diagrams = false,
   listFields = false,
+  markdown = false,
 } = Astro.props;
 
-const settings: EditorSettings = { collection, id, field, content, blocks, diagrams, listFields };
+const settings: EditorSettings = {
+  collection,
+  id,
+  field,
+  content,
+  blocks,
+  diagrams,
+  listFields,
+  markdown,
+};
 // No `<` may reach the HTML parser from inside the script.
 const json = JSON.stringify(settings).replace(/</g, '\\u003c');
 ---
@@ -103,11 +115,17 @@ const json = JSON.stringify(settings).replace(/</g, '\\u003c');
 		border: none;
 		border-radius: 8px;
 	}
+	.sl-editor-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 0.5rem 0;
+	}
 	.sl-insert-diagram {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4em;
-		margin: 0.5rem 0;
+		margin: 0;
 		padding: 6px 14px;
 		font-size: 13px;
 		font-weight: 600;
@@ -116,6 +134,7 @@ const json = JSON.stringify(settings).replace(/</g, '\\u003c');
 		border: none;
 		border-radius: 4px;
 		cursor: pointer;
+		text-decoration: none;
 	}
 </style>
 <script>

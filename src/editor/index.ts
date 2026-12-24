@@ -4,20 +4,26 @@
  *
  *   ---
  *   import { PortableText } from 'emdash/ui';
- *   import { Editor, editableBlocks, editorComponents } from 'star-lite-docs/editor';
+ *   import { Editor, MarkdownEditor, editableBlocks, editorComponents } from 'star-lite-docs/editor';
+ *   const asMarkdown = isEditing && Astro.url.searchParams.get('editor') === 'markdown';
  *   ---
  *   <div class="page-content">
- *     {isEditing
- *       ? <PortableText value={editableBlocks(content)} components={editorComponents} />
- *       : <PortableText value={content} />}
+ *     {asMarkdown
+ *       ? <MarkdownEditor blocks={content} id={pageId} />
+ *       : isEditing
+ *         ? <PortableText value={editableBlocks(content)} components={editorComponents} />
+ *         : <PortableText value={content} />}
  *   </div>
- *   {isEditing && <Editor blocks={content} id={pageId} content=".page-content" listFields />}
+ *   {isEditing && !asMarkdown && (
+ *     <Editor blocks={content} id={pageId} content=".page-content" listFields markdown />
+ *   )}
  */
 import DocsHtml from '../blocks/DocsHtml.astro';
 import { preprocessBlocks } from '../preprocess';
 import Editor from './Editor.astro';
+import MarkdownEditor from './MarkdownEditor.astro';
 
-export { Editor };
+export { Editor, MarkdownEditor };
 
 /** PortableText components the editable text blocks render with. */
 export const editorComponents = { type: { 'docs.html': DocsHtml } };

@@ -5,6 +5,7 @@
  */
 import { openDrawio } from '../diagram/drawio-editor';
 import { mergeContent, type Block, type EditedBlock } from './blocks';
+import { inlineFields, type InlineField } from './fields';
 import { createBlockForm, type BlockForm } from './form';
 
 export interface EditorSettings {
@@ -17,10 +18,10 @@ export interface EditorSettings {
   blocks: Block[];
   diagrams: boolean;
   listFields: boolean;
+  markdown: boolean;
 }
 
 const WRAP = '.emdash-block-wrap[data-block-props]';
-const CONTROLS = '.emdash-block-edit, .emdash-block-edit-form';
 
 /** EmDash can answer 200 with `success: false`, so the body is checked too. */
 async function request(url: string, method: string, data?: unknown): Promise<void> {
@@ -85,22 +86,22 @@ function start(settings: EditorSettings, content: HTMLElement): void {
     initial.set(wrap, wrap.dataset.blockProps!);
     wrap.append(editButton(wrap));
 
-    const editable = [...wrap.querySelectorAll<HTMLElement>('[data-sl-edit]')];
-    if (wrap.hasAttribute('data-sl-edit')) editable.unshift(wrap);
-    for (const el of editable) {
-      const field = el.dataset.slEdit!;
-      const isHtml = field === 'html';
-      el.setAttribute('contenteditable', isHtml ? 'true' : 'plaintext-only');
-      el.addEventListener('input', (e) => {
+    for (const field of inlineFields(wrap)) {
+      makeEditable(field);
+      field.el.addEventListener('input', (e) => {
         if ((e.target as Element).closest('.emdash-block-edit-form')) return;
-        const clone = el.cloneNode(true) as HTMLElement;
-        clone.querySelectorAll(CONTROLS).forEach((n) => n.remove());
-        const value = isHtml ? clone.innerHTML : (clone.textContent ?? '');
-        wrap.dataset.blockProps = JSON.stringify({ ...readProps(wrap), [field]: value });
+        const props = readProps(wrap);
+        wrap.dataset.blockProps = JSON.stringify({ ...props, [field.prop]: field.read(props) });
         unsaved();
       });
     }
   });
+
+  function makeEditable({ hosts }: InlineField): void {
+    for (const { el, rich } of hosts) {
+      el.setAttribute('contenteditable', rich ? 'true' : 'plaintext-only');
+    }
+  }
 
   function closeForm(wrap: HTMLElement): void {
     forms.get(wrap)?.el.remove();
@@ -113,16 +114,11 @@ function start(settings: EditorSettings, content: HTMLElement): void {
     closeForm(wrap);
     if (JSON.stringify(before) === JSON.stringify(after)) return;
     wrap.dataset.blockProps = JSON.stringify(after);
-    if (after.html !== before.html) render(wrap, after.html);
-    const fields = [wrap, ...wrap.querySelectorAll<HTMLElement>('[data-sl-edit]')];
-    for (const el of fields) {
-      const field = el.dataset.slEdit;
-      if (!field || field === 'html' || after[field] === before[field]) continue;
-      if (el === wrap) {
-        const button = editButton(wrap);
-        el.textContent = after[field];
-        wrap.append(button);
-      } else el.textContent = after[field];
+    // Show the form's changes, so typing in the block goes on from them.
+    for (const field of inlineFields(wrap)) {
+      if (JSON.stringify(after[field.prop]) === JSON.stringify(before[field.prop])) continue;
+      field.show(after[field.prop]);
+      makeEditable(field);
     }
     unsaved();
   }
@@ -141,9 +137,14 @@ function start(settings: EditorSettings, content: HTMLElement): void {
   content.addEventListener(
     'click',
     (e) => {
-      const button = (e.target as Element).closest('.emdash-block-edit');
+      const target = e.target as HTMLElement;
+      const button = target.closest('.emdash-block-edit');
       const wrap = button?.closest<HTMLElement>('.emdash-block-wrap');
-      if (!wrap) return;
+      if (!wrap) {
+        // Clicking editable text inside a link or a label edits it, nothing else.
+        if (target.isContentEditable && target.closest('a, label, summary')) e.preventDefault();
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       if (wrap.dataset.blockType !== 'docs.diagram') return openForm(wrap);
@@ -155,6 +156,15 @@ function start(settings: EditorSettings, content: HTMLElement): void {
     },
     true,
   );
+
+  // The buttons for the page as a whole, after its last block.
+  const actions = document.createElement('div');
+  actions.className = 'sl-editor-actions';
+  if (settings.diagrams || settings.markdown) content.append(actions);
+  // Full-width content: keep the buttons off the edge of the window.
+  if (actions.isConnected && actions.getBoundingClientRect().left < 1) {
+    actions.style.paddingInline = '1rem';
+  }
 
   if (settings.diagrams) {
     const button = document.createElement('button');
@@ -169,12 +179,22 @@ function start(settings: EditorSettings, content: HTMLElement): void {
         wrap.dataset.blockType = block._type;
         wrap.dataset.blockProps = JSON.stringify(block);
         render(wrap, svg);
-        content.append(wrap);
+        actions.before(wrap);
         inserted.push(wrap);
         unsaved();
       }),
     );
-    content.after(button);
+    actions.append(button);
+  }
+
+  if (settings.markdown) {
+    const url = new URL(location.href);
+    url.searchParams.set('editor', 'markdown');
+    const link = document.createElement('a');
+    link.className = 'sl-insert-diagram';
+    link.textContent = 'Edit as Markdown';
+    link.href = url.href;
+    actions.append(link);
   }
 
   /** The page's content with every edit applied, or null when nothing changed. */

@@ -64,9 +64,12 @@ star-lite-docs/
     │   ├── search.ts        # public search API
     │   └── get-markdown.ts  # public PT→MD endpoint (powers Copy-MD, published pages only)
     ├── editor/              # on-page block editor (exported as star-lite-docs/editor)
-    │   ├── index.ts         # Editor, editableBlocks(), editorComponents for sites without the docs theme
+    │   ├── index.ts         # Editor, MarkdownEditor, editableBlocks(), editorComponents for sites without the docs theme
     │   ├── Editor.astro     # settings, styles and script; used by page.astro too
+    │   ├── MarkdownEditor.astro # ?editor=markdown; used by page.astro too
     │   ├── client.ts        # Edit buttons, toolbar Save, saveAndPublish()
+    │   ├── fields.ts        # in-place fields: data-sl-edit, -html, -list, -items
+    │   ├── markdown.ts      # Portable Text ↔ the Markdown editor's text
     │   ├── form.ts          # the form behind an Edit button
     │   └── blocks.ts        # edited HTML → Portable Text, merged into the stored content
     ├── diagram/
@@ -112,7 +115,7 @@ import type { StarLiteDocsOptions, SidebarConfig, SidebarEntry, SidebarLink, Sid
 import { DIAGRAM_KINDS, kindStyle, lineStyle, diagramColor, lightDark, drawioConfig, themeSvg } from "star-lite-docs/diagram";
 
 // In .astro pages only, for a site that doesn't use the docs theme (usage in editor/index.ts):
-import { Editor, editableBlocks, editorComponents } from "star-lite-docs/editor";
+import { Editor, MarkdownEditor, editableBlocks, editorComponents } from "star-lite-docs/editor";
 ```
 
 `starLiteDocs(options)`:
@@ -156,10 +159,12 @@ Catch-all returns 404 + a themed `DocsLayout` even when `ec_pages` is empty. For
 In the catch-all's not-found path, we strip `pages/`, `page/`, `posts/`, `post/` prefixes and 301-redirect if the bare slug exists. Saves users from typing the admin path as a public URL.
 
 ### Diagrams follow the theme through one palette
-`docs.diagram` stores draw.io's SVG export and its XML. `diagram/palette.ts` is the one definition of the diagram colours: each token's light and dark value from `props.css` (keep them in step when a token changes) and the five box kinds. The editor (`diagram/drawio-editor.ts`) sends draw.io that palette in its `configure` message, so its colours are `light-dark()` pairs; on save, `themeSvg` turns each palette pair into its `var(--sl-color-*)` and removes the SVG root's `color-scheme`, which would otherwise make `light-dark()` follow the operating system instead of the theme toggle (`reset.css` sets `color-scheme` per theme). `DocsDiagram.astro` runs `themeSvg` at render too, for diagrams saved before. Both ways into the editor go through `openDrawio`: the Markdown editor's script in `page.astro` and the block editor's `editor/client.ts` both import it.
+`docs.diagram` stores draw.io's SVG export and its XML. `diagram/palette.ts` is the one definition of the diagram colours: each token's light and dark value from `props.css` (keep them in step when a token changes) and the five box kinds. The editor (`diagram/drawio-editor.ts`) sends draw.io that palette in its `configure` message, so its colours are `light-dark()` pairs; on save, `themeSvg` turns each palette pair into its `var(--sl-color-*)` and removes the SVG root's `color-scheme`, which would otherwise make `light-dark()` follow the operating system instead of the theme toggle (`reset.css` sets `color-scheme` per theme). `DocsDiagram.astro` runs `themeSvg` at render too, for diagrams saved before. Both ways into the editor go through `openDrawio`: the Markdown editor (`editor/MarkdownEditor.astro`) and the block editor (`editor/client.ts`) both import it.
 
 ### The on-page editor changes only what was edited
-In edit mode `preprocessBlocks(blocks, { editable: true })` gives every block a `_range`, the indexes of the stored blocks it stands for, which reaches the browser in `data-block-props`. `Editor.astro` also gets the content as stored, copied before preprocessing. Save (`editor/blocks.ts` `mergeContent`) starts from the stored content and replaces only the edited ranges, so a block without a wrapper (code, file tree, icon) and an unedited one keep every field. Inside an edited group of paragraphs or a list, the lines that didn't change keep their stored blocks too. `editable` also writes marks HTML has no tag for, and full link definitions, into `data-sl-mark` / `data-sl-def`. Without `editable` the output is unchanged: nothing of this reaches a visitor's page.
+In edit mode `preprocessBlocks(blocks, { editable: true })` gives every block a `_range`, the indexes of the stored blocks it stands for, which reaches the browser in `data-block-props`. `Editor.astro` also gets the content as stored, copied before preprocessing. Save (`editor/blocks.ts` `mergeContent`) starts from the stored content and replaces only the edited ranges, so a block without a wrapper (code, file tree, icon) and an unedited one keep every field. Inside an edited group of paragraphs or a list, the lines that didn't change keep their stored blocks too. `editable` also writes marks HTML has no tag for, and full link definitions, into `data-sl-mark` / `data-sl-def`. Without `editable` the output is unchanged: nothing of this reaches a visitor's page. The editors' styles are `is:inline` for the same reason: a component's normal `<style>` loads on every page of the route, edited or not.
+
+The Markdown editor saves the same way (`editor/markdown.ts` `mergeMarkdown`): it converts the text before and after the edit and replaces only the blocks that differ, because Markdown has no underline, alignment, link settings or media references.
 
 A custom block's wrapper must carry its whole node in `data-block-props` (`JSON.stringify(node)`). Without `_range` an edit to it is refused with an error instead of being saved in the wrong place.
 

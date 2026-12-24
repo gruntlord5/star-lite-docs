@@ -1,0 +1,171 @@
+---
+/**
+ * The page's content as one Markdown text, in place of the rendered blocks.
+ * Save writes the blocks whose Markdown changed to the entry, publishes it and
+ * goes back to the page (this URL without `?editor`).
+ */
+import { toMarkdown } from './markdown';
+
+export interface Props {
+  /** The stored content. */
+  blocks: any[];
+  id: string;
+  collection?: string;
+  field?: string;
+  /** Show the "+ Diagram" button. Diagrams need the docs theme's block and colours. */
+  diagrams?: boolean;
+}
+
+const { blocks, id, collection = 'pages', field = 'content', diagrams = false } = Astro.props;
+// No `<` may reach the HTML parser from inside the script.
+const json = JSON.stringify({ blocks, id, collection, field }).replace(/</g, '\\u003c');
+---
+
+<div class="sl-md-editor">
+	<script is:inline type="application/json" data-sl-md set:html={json} />
+	<div class="sl-md-toolbar">
+		<strong>Editing as Markdown</strong>
+		<span class="sl-md-status" id="sl-md-status" role="status"></span>
+		{diagrams && <button type="button" id="sl-md-insert-diagram" class="sl-md-button">+ Diagram</button>}
+		<a class="sl-md-button" href={Astro.url.pathname}>Cancel</a>
+		<button type="button" id="sl-md-save" class="sl-md-button primary">Save</button>
+	</div>
+	<textarea id="sl-md-textarea" spellcheck="false">{toMarkdown(blocks)}</textarea>
+	<p class="sl-md-hint">
+		Custom blocks appear as <code>&lt;!--ec:block …--&gt;</code> fences.
+		Edit them as JSON or leave them alone — they round-trip on save.
+	</p>
+</div>
+{/* Inline, so the styles are only in a page being edited. */}
+<style is:inline>
+	.sl-md-editor {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		min-height: 70vh;
+	}
+	.sl-md-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.5rem 0;
+	}
+	.sl-md-toolbar strong { flex: 0 0 auto; }
+	.sl-md-status {
+		flex: 1 1 auto;
+		font-size: var(--sl-text-sm, 0.875rem);
+		color: var(--sl-color-gray-3, inherit);
+	}
+	.sl-md-status[data-state="error"] { color: #f87171; }
+	.sl-md-status[data-state="saved"] { color: #4ade80; }
+	.sl-md-button {
+		align-items: center;
+		border: 1px solid;
+		border-radius: 999rem;
+		display: inline-flex;
+		font: inherit;
+		font-size: var(--sl-text-sm, 0.875rem);
+		line-height: 1.1875;
+		outline-offset: 0.25rem;
+		padding: 0.4375rem 1.125rem;
+		text-decoration: none;
+		cursor: pointer;
+		background: transparent;
+		color: var(--sl-color-white, inherit);
+	}
+	.sl-md-button.primary {
+		background: var(--sl-color-text-accent, #3b82f6);
+		border-color: var(--sl-color-text-accent, #3b82f6);
+		color: var(--sl-color-black, #fff);
+	}
+	.sl-md-button:disabled { opacity: 0.6; cursor: progress; }
+	#sl-md-textarea {
+		box-sizing: border-box;
+		flex: 1 1 auto;
+		min-height: 60vh;
+		width: 100%;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-hairline, #94a3b8);
+		border-radius: 0.375rem;
+		background: var(--sl-color-bg, transparent);
+		color: var(--sl-color-white, inherit);
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 0.875rem;
+		line-height: 1.55;
+		resize: vertical;
+	}
+	.sl-md-hint {
+		font-size: var(--sl-text-xs, 0.75rem);
+		color: var(--sl-color-gray-3, inherit);
+	}
+	.sl-drawio-overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 9999;
+		background: rgba(0,0,0,0.5);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.sl-drawio-overlay iframe {
+		width: 90vw;
+		height: 90vh;
+		border: none;
+		border-radius: 8px;
+	}
+</style>
+<script>
+	import { openDrawio } from '../diagram/drawio-editor';
+	import { saveAndPublish } from './client';
+	import { diagramMarkdown, mergeMarkdown } from './markdown';
+
+	function start() {
+		const data = document.querySelector<HTMLElement>('script[data-sl-md]:not([data-started])');
+		if (!data) return;
+		data.dataset.started = '';
+		const { blocks, id, collection, field } = JSON.parse(data.textContent!);
+		const textarea = document.getElementById('sl-md-textarea') as HTMLTextAreaElement;
+		const save = document.getElementById('sl-md-save') as HTMLButtonElement;
+		const status = document.getElementById('sl-md-status')!;
+		const original = textarea.defaultValue;
+
+		function setStatus(text: string, state: string) {
+			status.textContent = text;
+			status.dataset.state = state;
+		}
+
+		document.getElementById('sl-md-insert-diagram')?.addEventListener('click', () => {
+			openDrawio('', (svg, xml) => {
+				const at = textarea.selectionStart;
+				textarea.setRangeText(`\n${diagramMarkdown(svg, xml)}\n`, at, at, 'end');
+				textarea.focus();
+			});
+		});
+
+		save.addEventListener('click', async () => {
+			save.disabled = true;
+			setStatus('Saving…', 'saving');
+			try {
+				if (textarea.value !== original) {
+					const content = mergeMarkdown(blocks, original, textarea.value);
+					await saveAndPublish(collection, id, field, content);
+				}
+				setStatus('Saved', 'saved');
+				setTimeout(() => {
+					const url = new URL(location.href);
+					url.searchParams.delete('editor');
+					location.href = url.href;
+				}, 400);
+			} catch (err) {
+				console.error('Save failed:', err);
+				setStatus(`Save failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+			} finally {
+				save.disabled = false;
+			}
+		});
+	}
+
+	start();
+	document.addEventListener('astro:page-load', start);
+</script>

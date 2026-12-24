@@ -165,7 +165,9 @@ function toBlocks(type: string, props: Block): Block[] {
 /** `stored` with the fields that differ between `before` and `after`. */
 function patch(stored: Block, before: Block, after: Block): Block {
   const result = { ...stored };
-  for (const key in after) if (!same(before[key], after[key])) result[key] = after[key];
+  for (const key in after) {
+    if (key !== '_key' && !same(before[key], after[key])) result[key] = after[key];
+  }
   return result;
 }
 
@@ -183,40 +185,74 @@ function replaceBlocks(stored: Block[], before: Block[], after: Block[]): Block[
  * Replace the edited run of `stored`, whose blocks convert to `before`, with
  * `after`. Unchanged blocks keep their stored one; what lies between two of
  * them was edited, added or removed.
+ *
+ * `counts` is how many of `before` each stored block became (default one
+ * each), and `identity` what makes two converted blocks the same.
  */
-function mergeRun(stored: Block[], before: Block[], after: Block[]): Block[] {
-  if (before.length !== stored.length) return replaceBlocks(stored, before, after);
+export function mergeRun(
+  stored: Block[],
+  before: Block[],
+  after: Block[],
+  options: { counts?: number[]; identity?: (block: Block) => string } = {},
+): Block[] {
+  const counts = options.counts ?? stored.map(() => 1);
+  const identity = options.identity ?? ((block: Block) => JSON.stringify(block));
 
-  let tail = 0;
-  while (
-    tail < Math.min(before.length, after.length) &&
-    same(before[before.length - 1 - tail], after[after.length - 1 - tail])
-  )
-    tail++;
-  const beforeEnd = before.length - tail;
-  const afterEnd = after.length - tail;
+  // Pieces that are kept or replaced whole. A block that became nothing stays with the one before it.
+  let pieces: Array<{ stored: Block[]; before: Block[] }> = [];
+  let taken = 0;
+  stored.forEach((block, n) => {
+    const part = before.slice(taken, taken + counts[n]);
+    taken += counts[n];
+    const last = pieces[pieces.length - 1];
+    if (last && (!counts[n] || !last.before.length)) {
+      last.stored.push(block);
+      last.before.push(...part);
+    } else pieces.push({ stored: [block], before: part });
+  });
+  if (taken !== before.length) pieces = [{ stored, before }];
+
+  const ids = pieces.map((piece) => piece.before.map(identity));
+  const now = after.map(identity);
+  /** Whether `after` has the whole piece at `at`. */
+  const matches = (piece: number, at: number) =>
+    ids[piece].length > 0 && ids[piece].every((id, n) => id === now[at + n]);
+
+  // Match from the end first, so of several equal blocks the edited one is replaced.
+  let lastPiece = pieces.length;
+  let lastAfter = after.length;
+  while (lastPiece > 0) {
+    const at = lastAfter - ids[lastPiece - 1].length;
+    if (at < 0 || !matches(lastPiece - 1, at)) break;
+    lastPiece--;
+    lastAfter = at;
+  }
 
   const merged: Block[] = [];
-  let was = 0;
-  let now = 0;
-  const between = (wasEnd: number, nowEnd: number) =>
+  let piece = 0;
+  let from = 0;
+  const between = (pieceEnd: number, afterEnd: number) => {
+    const replaced = pieces.slice(piece, pieceEnd);
     merged.push(
       ...replaceBlocks(
-        stored.slice(was, wasEnd),
-        before.slice(was, wasEnd),
-        after.slice(now, nowEnd),
+        replaced.flatMap((p) => p.stored),
+        replaced.flatMap((p) => p.before),
+        after.slice(from, afterEnd),
       ),
     );
-  for (let n = 0; n < afterEnd; n++) {
-    const at = before.findIndex((b, i) => i >= was && i < beforeEnd && same(b, after[n]));
-    if (at === -1) continue;
-    between(at, n);
-    merged.push(stored[at]);
-    was = at + 1;
-    now = n + 1;
+  };
+  for (let n = 0; n < lastAfter; n++) {
+    let match = piece;
+    while (match < lastPiece && !(matches(match, n) && n + ids[match].length <= lastAfter)) match++;
+    if (match === lastPiece) continue;
+    between(match, n);
+    merged.push(...pieces[match].stored);
+    piece = match + 1;
+    from = n + ids[match].length;
+    n = from - 1;
   }
-  between(beforeEnd, afterEnd);
-  return [...merged, ...stored.slice(beforeEnd)];
+  between(lastPiece, lastAfter);
+  return [...merged, ...pieces.slice(lastPiece).flatMap((p) => p.stored)];
 }
 
 /** The stored content with `edits` (every editable block on the page) applied. */

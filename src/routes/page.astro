@@ -5,9 +5,9 @@
  */
 import { getDb, getSiteSettings, ensurePagesCollection, loadSidebarFromMenu } from "virtual:star-lite-docs/data";
 import { PortableText } from "emdash/ui";
-import { portableTextToMarkdown } from "emdash/client";
 import DocsLayout from "../DocsLayout.astro";
 import Editor from "../editor/Editor.astro";
+import MarkdownEditor from "../editor/MarkdownEditor.astro";
 import { preprocessBlocks, preprocessImages } from "../preprocess";
 import houston from "../assets/houston.webp";
 
@@ -100,22 +100,6 @@ const isMarkdownEditor =
 	isEditing &&
 	Astro.url.searchParams.get("editor") === "markdown";
 
-function toMarkdownFriendly(blocks: any[]): any[] {
-	return blocks.map((b: any) => {
-		if (b._type === "docs.image") {
-			return { _type: "block", _key: b._key, style: "normal", markDefs: [],
-				children: [{ _type: "span", text: `![${b.alt || ""}](${b.src || ""})`, marks: [] }] };
-		}
-		if (b._type === "docs.diagram") {
-			const inner = b.svg ? `\n${b.svg}\n` : "";
-			return { _type: "block", _key: b._key, style: "normal", markDefs: [],
-				children: [{ _type: "span", text: `<!--drawio${b.xml ? ` xml="${Buffer.from(b.xml).toString("base64")}"` : ""}-->${inner}<!--/drawio-->`, marks: [] }] };
-		}
-		return b;
-	});
-}
-const markdownSource = isMarkdownEditor ? portableTextToMarkdown(toMarkdownFriendly(ptBlocks)) : "";
-
 // Always preprocess — star-lite doesn't use emdash's inline TipTap editor,
 // so we never attach __emdash edit metadata to ptBlocks. The block editor saves
 // against the content as stored, so it gets a copy from before preprocessing.
@@ -137,20 +121,7 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 	)}
 	<div class="sl-markdown-content">
 		{isMarkdownEditor ? (
-			<div class="sl-md-editor" data-page-id={String(row!.id)}>
-				<div class="sl-md-toolbar">
-					<strong>Editing as Markdown</strong>
-					<span class="sl-md-status" id="sl-md-status" />
-					<button type="button" id="sl-md-insert-diagram" class="sl-link-button secondary">+ Diagram</button>
-					<a class="sl-link-button secondary" href={Astro.url.pathname}>Cancel</a>
-					<button type="button" id="sl-md-save" class="sl-link-button primary">Save</button>
-				</div>
-				<textarea id="sl-md-textarea" spellcheck="false">{markdownSource}</textarea>
-				<p class="sl-md-hint">
-					Custom blocks (hero, cards, tabs, …) appear as <code>&lt;!--ec:block …--&gt;</code> fences.
-					Edit them as JSON or leave them alone — they round-trip on save.
-				</p>
-			</div>
+			<MarkdownEditor blocks={storedBlocks} id={String(row!.id)} diagrams />
 		) : notFound && slug !== "index" ? (
 			<>
 				<p>No page matches <code>/{slug}</code>.</p>
@@ -163,180 +134,4 @@ const isSplash = ptBlocks.some((b: any) => b?._type === "docs.hero");
 {/* The editing styles and scripts render inside the layout, before the document's closing body tag: emdash inserts its toolbar before the last one in the response, so nothing may follow it. */}
 
 {isBlockEditor && <Editor blocks={storedBlocks} id={String(row!.id)} diagrams />}
-
-{isMarkdownEditor && (
-	<>
-		<style>
-			.sl-md-editor {
-				display: flex;
-				flex-direction: column;
-				gap: 0.75rem;
-				min-height: 70vh;
-			}
-			.sl-md-toolbar {
-				display: flex;
-				align-items: center;
-				gap: 0.75rem;
-				padding: 0.5rem 0;
-			}
-			.sl-md-toolbar strong { flex: 0 0 auto; }
-			.sl-md-status {
-				flex: 1 1 auto;
-				font-size: var(--sl-text-sm, 0.875rem);
-				color: var(--sl-color-gray-3, #9ca3af);
-			}
-			.sl-md-status[data-state="error"] { color: #f87171; }
-			.sl-md-status[data-state="saved"] { color: #4ade80; }
-			.sl-link-button {
-				align-items: center;
-				border: 1px solid transparent;
-				border-radius: 999rem;
-				display: inline-flex;
-				font: inherit;
-				font-size: var(--sl-text-sm);
-				gap: 0.5em;
-				line-height: 1.1875;
-				outline-offset: 0.25rem;
-				padding: 0.4375rem 1.125rem;
-				text-decoration: none;
-				cursor: pointer;
-			}
-			.sl-link-button.primary {
-				background: var(--sl-color-text-accent);
-				border-color: var(--sl-color-text-accent);
-				color: var(--sl-color-black);
-			}
-			.sl-link-button.secondary {
-				border-color: inherit;
-				color: var(--sl-color-white);
-			}
-			.sl-link-button:disabled { opacity: 0.6; cursor: progress; }
-			#sl-md-textarea {
-				flex: 1 1 auto;
-				min-height: 60vh;
-				width: 100%;
-				padding: 1rem;
-				border: 1px solid var(--sl-color-hairline, #2b2f38);
-				border-radius: 0.375rem;
-				background: var(--sl-color-bg, #0d1117);
-				color: var(--sl-color-white, #fff);
-				font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-				font-size: 0.875rem;
-				line-height: 1.55;
-				resize: vertical;
-			}
-			.sl-md-hint {
-				font-size: var(--sl-text-xs, 0.75rem);
-				color: var(--sl-color-gray-3, #9ca3af);
-			}
-			.sl-drawio-overlay {
-				position: fixed;
-				inset: 0;
-				z-index: 9999;
-				background: rgba(0,0,0,0.5);
-				display: flex;
-				align-items: center;
-				justify-content: center;
-			}
-			.sl-drawio-overlay iframe {
-				width: 90vw;
-				height: 90vh;
-				border: none;
-				border-radius: 8px;
-			}
-		</style>
-		<script>
-			import { markdownToPortableText } from "emdash/client";
-			import { openDrawio } from "../diagram/drawio-editor";
-			import { saveAndPublish } from "../editor/client";
-
-			const editor = document.querySelector(".sl-md-editor") as HTMLElement | null;
-			const textarea = document.getElementById("sl-md-textarea") as HTMLTextAreaElement | null;
-			const saveBtn = document.getElementById("sl-md-save") as HTMLButtonElement | null;
-			const status = document.getElementById("sl-md-status") as HTMLElement | null;
-
-			function setStatus(text: string, state: "" | "saving" | "saved" | "error" = "") {
-				if (!status) return;
-				status.textContent = text;
-				if (state) status.dataset.state = state;
-				else delete status.dataset.state;
-			}
-
-			const diagramBtn = document.getElementById("sl-md-insert-diagram") as HTMLButtonElement | null;
-			diagramBtn?.addEventListener("click", () => {
-				if (!textarea) return;
-				openDrawio("", (svg, xml) => {
-					const xmlAttr = xml ? ` xml="${btoa(xml)}"` : "";
-					const tag = `\n<!--drawio${xmlAttr}-->\n${svg}\n<!--/drawio-->\n`;
-					const pos = textarea.selectionStart;
-					textarea.value = textarea.value.slice(0, pos) + tag + textarea.value.slice(pos);
-					textarea.focus();
-				});
-			});
-
-			function postProcessBlocks(blocks: any[]): any[] {
-				const result: any[] = [];
-				for (let i = 0; i < blocks.length; i++) {
-					const b = blocks[i];
-					if (b._type !== "block" || !b.children?.length) { result.push(b); continue; }
-					const text = b.children.map((c: any) => c.text || "").join("").trim();
-					// Inline: <!--drawio ...-->CONTENT<!--/drawio--> all in one block
-					const inlineMatch = text.match(/^<!--drawio(?:\s+xml="([^"]*)")?-->([\s\S]*?)<!--\/drawio-->$/);
-					if (inlineMatch) {
-						let xml = "";
-						try { if (inlineMatch[1]) xml = atob(inlineMatch[1]); } catch {}
-						const svg = (inlineMatch[2] || "").trim();
-						result.push({ _type: "docs.diagram", _key: b._key || "diagram-" + i, svg, xml });
-						continue;
-					}
-					// Multi-block: <!--drawio ...--> on its own line
-					const drawioOpen = text.match(/^<!--drawio(?:\s+xml="([^"]*)")?-->$/);
-					if (drawioOpen) {
-						const xmlB64 = drawioOpen[1] || "";
-						let j = i + 1;
-						const svgParts: string[] = [];
-						while (j < blocks.length) {
-							const nb = blocks[j];
-							if (nb._type === "block" && nb.children?.length) {
-								const nt = nb.children.map((c: any) => c.text || "").join("").trim();
-								if (nt === "<!--/drawio-->") { j++; break; }
-								svgParts.push(nt);
-							}
-							j++;
-						}
-						let xml = "";
-						try { if (xmlB64) xml = atob(xmlB64); } catch {}
-						result.push({ _type: "docs.diagram", _key: b._key || "diagram-" + i, svg: svgParts.join("\n"), xml });
-						i = j - 1;
-						continue;
-					}
-					result.push(b);
-				}
-				return result;
-			}
-
-			saveBtn?.addEventListener("click", async () => {
-				const pageId = editor?.dataset.pageId;
-				if (!pageId || !textarea) return;
-				saveBtn.disabled = true;
-				setStatus("Saving…", "saving");
-				try {
-					const blocks = postProcessBlocks(markdownToPortableText(textarea.value));
-					await saveAndPublish("pages", pageId, "content", blocks);
-					setStatus("Saved", "saved");
-					setTimeout(() => {
-						const url = new URL(window.location.href);
-						url.searchParams.delete("editor");
-						window.location.href = url.toString();
-					}, 400);
-				} catch (err) {
-					console.error("Save failed:", err);
-					setStatus(`Save failed: ${err instanceof Error ? err.message : String(err)}`, "error");
-				} finally {
-					saveBtn.disabled = false;
-				}
-			});
-		</script>
-	</>
-)}
 </DocsLayout>
